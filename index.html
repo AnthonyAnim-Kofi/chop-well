@@ -20,11 +20,11 @@
 <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 6-7"/></svg>Progress</a>
 <a href="#kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-2 11H6ZM8 9l3-6M16 9l-3-6"/></svg>Kitchen</a>
 </nav>
-<div class="hero" id="hero">
-<div>
-<div class="days"><button data-act="day" data-n="-1" aria-label="Previous day">‹</button><b id="dayname"></b><button data-act="day" data-n="1" aria-label="Next day" id="nextday">›</button></div>
+<div class="top" data-head="today">
+<div class="hero"><div>
+<p class="when" id="dayname"></p>
 <h1 id="title"></h1>
-<div class="facts" id="facts"></div>
+<p class="lead" id="lead"></p>
 <button class="go" data-act="setup" id="setupbtn">Set my targets</button>
 </div>
 <svg viewBox="0 0 400 400" role="img" aria-labelledby="bowlt"><title id="bowlt">Earthenware bowl that fills as you eat</title>
@@ -40,20 +40,28 @@
 <g class="food"><ellipse cx="116" cy="262" rx="36" ry="30" fill="#d9c9b4"/><ellipse cx="114" cy="257" rx="34" ry="28" fill="#fffaf0"/><circle cx="116" cy="257" r="15" fill="#f5a51d"/><circle cx="111" cy="252" r="4" fill="#ffd77a"/></g>
 <g class="food"><g fill="#2f7a35"><path d="M196 88q22-34 50-20q-10 32-50 20Z"/><path d="M190 92q-34-20-58 4q28 22 58-4Z"/></g><path d="M196 88l44-16M190 92l-50 4" stroke="#8cc264" stroke-width="3"/></g>
 <g class="food"><g fill="#a76b34"><ellipse cx="172" cy="306" rx="15" ry="10" transform="rotate(20 172 306)"/><ellipse cx="206" cy="312" rx="15" ry="10" transform="rotate(-18 206 312)"/><ellipse cx="238" cy="208" rx="15" ry="10" transform="rotate(35 238 208)"/></g><g fill="#e6b577"><ellipse cx="170" cy="303" rx="12" ry="6" transform="rotate(20 170 303)"/><ellipse cx="204" cy="309" rx="12" ry="6" transform="rotate(-18 204 309)"/><ellipse cx="236" cy="205" rx="12" ry="6" transform="rotate(35 236 205)"/></g></g>
-</g></svg>
-</div></header>
+</g></svg></div>
+<div class="facts" id="facts"></div>
+<div class="strip" id="strip" role="group" aria-label="Choose a day"></div>
+</div>
+<div class="top" data-head="menu" hidden><h1>Seven days of good food</h1><p class="lead">Add portions to suit your appetite. Every day also has a 10 am snack, a bedtime glass of milk or yoghurt, and one shake.</p><div class="strip days7" id="menudays" role="group" aria-label="Choose a day"></div></div>
+<div class="top" data-head="workout" hidden><h1 id="wname"></h1><p class="lead" id="wnote"></p><div class="acts" id="wpick"></div><div class="bar"><i id="wbar"></i></div><p class="barnote" id="wcount" role="status"></p></div>
+<div class="top" data-head="progress" hidden><h1 id="ptitle"></h1><div class="bar"><i id="pbar"></i></div><p class="barnote" id="pnote"></p></div>
+<div class="top" data-head="kitchen" hidden><h1>Stock the kitchen</h1><p class="lead">Tap a picture when you have it at home.</p><div class="bar"><i id="kbar"></i></div><p class="barnote" id="kcount" role="status"></p></div>
+</header>
 <main>
 <p id="status" role="status" hidden></p>
-<section data-view="today"><div id="advice"></div><h2>What to eat</h2><ul id="meals"></ul></section>
-<section data-view="menu" hidden><h2>Seven-day Ghanaian menu</h2><p>Add portions to suit your appetite. Every day also has a 10 am snack, a bedtime glass of milk or yoghurt, and one shake.</p><div class="week" id="week"></div></section>
-<section data-view="workout" hidden><h2 id="wname"></h2><p id="wnote"></p><div class="acts" id="wpick"></div><ul id="moves"></ul>
-<div class="note timer"><h3>Rest between sets</h3><p class="big" id="clock" role="timer">1:00</p><div class="acts"><button class="go" data-act="timer" data-n="60">Rest 1 minute</button><button data-act="timer" data-n="90">90 seconds</button><button data-act="timer" data-n="0">Stop</button></div></div>
+<section data-view="today"><div id="advice"></div><h2>What to eat</h2><ul class="meals" id="meals"></ul></section>
+<section data-view="menu" hidden><h2 id="menuday"></h2><div class="cards" id="menucards"></div></section>
+<section data-view="workout" hidden><ul class="cards moves" id="moves"></ul>
+<div class="note timer"><h3>Rest between sets</h3><p>Ticking a set starts a one-minute rest for you.</p><div class="acts"><button class="go" data-act="timer" data-n="60">Rest 1 minute</button><button data-act="timer" data-n="90">90 seconds</button></div></div>
 <p>New to exercise? Do two sets instead of three. Start with light resistance, add more as you get stronger, and rest or walk gently on the other days. Stop if anything hurts.</p></section>
 <section data-view="progress" hidden><div class="two"><div><h2>Your weight</h2><svg id="chart" role="img" aria-label="Line chart of your weight. The same figures are listed below."></svg><p id="tip"></p>
 <form id="weighform" novalidate><div class="f3"><label>Weight, kg<input id="w-kg" inputmode="decimal" autocomplete="off"></label><label>Date<input id="w-date" type="date"></label><button class="go">Save</button></div><p class="err" id="w-err" role="alert" hidden></p></form><ul id="log"></ul></div>
 <div><h2>First four weeks</h2><ol id="four"></ol><div id="calc"></div></div></div></section>
-<section data-view="kitchen" hidden><div class="two"><div><h2>Weight-gain shake</h2><div class="note"><ul><li>2 ripe bananas</li><li>250 ml whole milk</li><li>2 tablespoons peanut butter</li><li>4 tablespoons oats</li><li>1 teaspoon honey, if you like</li></ul></div><p>Blend until smooth. Drink one a day between meals, not in place of a meal.</p><h2 class="gap">Habits that help</h2><ul><li class="row">Don’t skip breakfast, or any meal because you are studying.</li><li class="row">Sleep 7 to 9 hours.</li><li class="row">Drink about 6 to 8 glasses of water, more in hot weather.</li><li class="row">Weigh yourself once a week, under similar conditions.</li><li class="row">Avoid weight-gain pills and appetite stimulants that were not prescribed for you.</li></ul></div>
-<div><h2>Keep in the kitchen</h2><ul id="shop"></ul><button class="sm" data-act="clearshop" style="margin-top:14px">Clear all ticks</button></div></div></section>
+<section data-view="kitchen" hidden><ul class="tiles" id="shop"></ul><button class="sm" data-act="clearshop">Clear all ticks</button>
+<div class="shake"><img src="photos/smoothie.jpg" alt="" loading="lazy"><div><h2>Weight-gain shake</h2><ul class="dots"><li>2 ripe bananas</li><li>250 ml whole milk</li><li>2 tablespoons peanut butter</li><li>4 tablespoons oats</li><li>1 teaspoon honey, if you like</li></ul><p>Blend until smooth. Drink one a day between meals, not in place of a meal.</p></div></div>
+<h2>Habits that help</h2><ul class="habits"><li>Don’t skip breakfast, or any meal because you are studying.</li><li>Sleep 7 to 9 hours.</li><li>Drink about 6 to 8 glasses of water, more in hot weather.</li><li>Weigh yourself once a week, under similar conditions.</li><li>Avoid weight-gain pills and appetite stimulants that were not prescribed for you.</li></ul></section>
 </main>
 <footer>
 <p>These targets are starting estimates, not a prescription. If your BMI is below 18.5, book a routine medical check, even if you have always been slim.</p>
@@ -61,6 +69,7 @@
 <div class="acts"><button data-act="install" id="installbtn" hidden>Install app</button><button data-act="backup">Save a backup</button><button data-act="restore">Restore a backup</button></div>
 <p id="ioshint" hidden>To install on iPhone, tap Share in Safari, then Add to Home Screen.</p>
 <p>Your plan is kept on this device only. Save a backup to move it to another one.</p>
+<details><summary>Photo credits</summary><ul id="credits"></ul></details>
 <input type="file" id="backupfile" accept=".json,application/json" hidden>
 </footer>
 <dialog id="setup" aria-labelledby="sh"><form id="setupform" novalidate><h2 id="sh">Your targets</h2>
@@ -68,6 +77,7 @@
 <label>Sex, for the calorie formula<select id="s-sex"><option value="">Rather not say</option><option value="f">Female</option><option value="m">Male</option></select></label>
 <label>Your usual day<select id="s-act"><option value="1.3">Mostly sitting or studying</option><option value="1.5">Walking around often</option><option value="1.7">Very physically active</option></select></label>
 <p class="err" id="s-err" role="alert" hidden></p><div class="acts"><button class="go">Save targets</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
+<div id="rest" hidden><span>Rest</span><b id="clock" role="timer"></b><button data-act="timer" data-n="0">Stop</button></div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body></html>

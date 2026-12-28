@@ -42,3 +42,27 @@ export const FOUR_WEEKS = [
   'Settle into regular meals and snacks', 'Keep meals up and begin strength training',
   'Increase portions if your weight is not rising', 'Check your weight and assess progress',
 ];
+
+// Which picture goes with a dish, exercise or ingredient: the first pattern found in its name wins.
+const PICTURES = [
+  // exercises
+  [/squat/i, 'squat'], [/wall push/i, 'wallpush'], [/push-up/i, 'pushup'], [/rows/i, 'row'], [/bridge/i, 'bridge'], [/press/i, 'press'],
+  [/lunge/i, 'lunge'], [/curl/i, 'curl'], [/plank/i, 'plank'], [/step-up/i, 'stepup'],
+  // kitchen, where the whole name is the ingredient
+  [/^eggs$/i, 'eggs'], [/^chicken, fish and meat$/i, 'meatfish'], [/^whole milk and yoghurt$/i, 'milk'], [/^peanut butter$/i, 'peanutbutter'],
+  [/^avocados$/i, 'avocado'], [/^bananas$|^small banana$/i, 'bananas'], [/^yam and plantain$/i, 'yam'], [/^sweet potatoes$/i, 'sweetpotato'],
+  [/^rice and oats$/i, 'rice'], [/^beans$/i, 'beans'], [/^groundnuts and cashews$/i, 'nuts'],
+  // dishes
+  [/waakye/i, 'waakye'], [/jollof/i, 'jollof'], [/tilapia/i, 'banku'], [/banku/i, 'okro'], [/fufu/i, 'fufu'], [/kenkey/i, 'kenkey'],
+  [/red-red|beans stew/i, 'redred'], [/kontomire/i, 'kontomire'], [/palava/i, 'palava'], [/egg stew/i, 'yamegg'], [/beef stew/i, 'beefstew'],
+  [/^rice/i, 'ricestew'], [/shake|smoothie/i, 'smoothie'], [/oats/i, 'oats'], [/omelette/i, 'omelette'], [/eggs.*avocado/i, 'avocadotoast'], [/pancake/i, 'pancakes'],
+  [/peanut butter/i, 'pbsandwich'], [/eggs/i, 'eggsbread'], [/yoghurt/i, 'yoghurt'], [/groundnuts/i, 'groundnuts'], [/milk/i, 'milk'], [/avocado/i, 'avocado'],
+];
+export const photoFor = name => PICTURES.find(([p]) => p.test(name))?.[1];
+
+// The meal to feature: the first one still to eat that is not more than two hours past, or else the first one missed.
+const hour = s => { const m = /^(\d+):00 (am|pm)$/.exec(s.time); return m ? m[1] % 12 + (m[2] === 'pm' ? 12 : 0) : 24; };
+export function nextMeal(eaten, now) {
+  const left = SLOTS.filter(s => !eaten[s.id]), slot = left.find(s => hour(s) > now - 2 && hour(s) < 24) || left[0];
+  return slot && { id: slot.id, late: hour(slot) <= now - 2 };
+}
