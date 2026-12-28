@@ -1,0 +1,30 @@
+// Keeps a copy of the app on the device so it opens without internet.
+// Change VERSION whenever any app file changes, or installed copies will keep the old one.
+const VERSION = 'chop-well-1';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;600;800&display=swap';
+const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'store.js', 'targets.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+
+async function saveFonts(cache) {
+  const css = await fetch(FONTS);
+  if (!css.ok) return;
+  await cache.put(FONTS, css.clone());
+  await cache.addAll([...new Set((await css.text()).match(/https:[^)'"]+/g))]);
+}
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const cache = await caches.open(VERSION);
+  await cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
+  await saveFonts(cache).catch(() => {}); // the app still works in a plain font
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('chop-well-') && k !== VERSION) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const hit = e.request.mode === 'navigate' ? await cache.match('./') : await cache.match(e.request);
+    return hit || fetch(e.request);
+  })());
+});

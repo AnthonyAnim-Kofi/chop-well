@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Chop Well</title>
+<meta name="description" content="A healthy weight-gain planner built around Ghanaian meals.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7c52b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#4a2b08" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Chop Well">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+<header>
+<nav aria-label="Sections">
+<a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0ZM8 7q-2-2 0-4M12 7q-2-2 0-4M16 7q-2-2 0-4"/></svg>Today</a>
+<a href="#menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4ZM4 10h16M8 3v4M16 3v4"/></svg>Menu</a>
+<a href="#workout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M17 6v12M3 9v6M21 9v6M7 12h10"/></svg>Workout</a>
+<a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 6-7"/></svg>Progress</a>
+<a href="#kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-2 11H6ZM8 9l3-6M16 9l-3-6"/></svg>Kitchen</a>
+</nav>
+<div class="hero" id="hero">
+<div>
+<div class="days"><button data-act="day" data-n="-1" aria-label="Previous day">‹</button><b id="dayname"></b><button data-act="day" data-n="1" aria-label="Next day" id="nextday">›</button></div>
+<h1 id="title"></h1>
+<div class="facts" id="facts"></div>
+<button class="go" data-act="setup" id="setupbtn">Set my targets</button>
+</div>
+<svg viewBox="0 0 400 400" role="img" aria-labelledby="bowlt"><title id="bowlt">Earthenware bowl that fills as you eat</title>
+<ellipse cx="212" cy="222" rx="182" ry="172" fill="#2a1208" opacity=".22"/>
+<circle cx="200" cy="200" r="184" fill="#54291a"/><path d="M200 16a184 184 0 0 0-184 184c0-90 90-168 184-168s184 78 184 168A184 184 0 0 0 200 16Z" fill="#8a4a2e"/>
+<circle cx="200" cy="200" r="160" fill="#351609"/>
+<g fill="none" stroke="#54291a" stroke-width="4"><circle cx="200" cy="200" r="142"/><circle cx="200" cy="200" r="116"/><circle cx="200" cy="200" r="90"/><circle cx="200" cy="200" r="64"/><circle cx="200" cy="200" r="38"/></g>
+<g id="foods">
+<g class="food"><circle cx="200" cy="200" r="148" fill="#c4562a"/><path d="M200 52a148 148 0 0 0-148 148c10-70 70-128 148-128s138 58 148 128A148 148 0 0 0 200 52Z" fill="#a43f1c"/><g fill="#eb8a3c"><circle cx="120" cy="290" r="9"/><circle cx="282" cy="300" r="7"/><circle cx="318" cy="190" r="8"/><circle cx="82" cy="190" r="6"/><circle cx="196" cy="325" r="8"/></g></g>
+<g class="food"><ellipse cx="156" cy="168" rx="66" ry="56" fill="#cfa765"/><ellipse cx="152" cy="160" rx="63" ry="52" fill="#f6dfae"/><path d="M112 146q30-28 66-14" stroke="#fff6df" stroke-width="8" fill="none" stroke-linecap="round"/></g>
+<g class="food"><g fill="#c98412"><ellipse cx="262" cy="118" rx="35" ry="22" transform="rotate(28 262 118)"/><ellipse cx="300" cy="158" rx="35" ry="22" transform="rotate(52 300 158)"/></g><g fill="#fbc93d"><ellipse cx="259" cy="112" rx="33" ry="20" transform="rotate(28 259 112)"/><ellipse cx="297" cy="152" rx="33" ry="20" transform="rotate(52 297 152)"/></g></g>
+<g class="food"><path d="M166 262q60-54 118-8l34-26q-8 28 0 58l-34-22q-58 40-118-2Z" fill="#5a6d78"/><path d="M166 262q60-54 118-8q-60-14-118 8Z" fill="#a9bcc4"/><circle cx="192" cy="256" r="5" fill="#1b0f09"/><g stroke="#35434b" stroke-width="4" fill="none"><path d="M214 244q8 14 0 30M236 240q8 18 0 38M258 244q7 14 0 28"/></g></g>
+<g class="food"><ellipse cx="116" cy="262" rx="36" ry="30" fill="#d9c9b4"/><ellipse cx="114" cy="257" rx="34" ry="28" fill="#fffaf0"/><circle cx="116" cy="257" r="15" fill="#f5a51d"/><circle cx="111" cy="252" r="4" fill="#ffd77a"/></g>
+<g class="food"><g fill="#2f7a35"><path d="M196 88q22-34 50-20q-10 32-50 20Z"/><path d="M190 92q-34-20-58 4q28 22 58-4Z"/></g><path d="M196 88l44-16M190 92l-50 4" stroke="#8cc264" stroke-width="3"/></g>
+<g class="food"><g fill="#a76b34"><ellipse cx="172" cy="306" rx="15" ry="10" transform="rotate(20 172 306)"/><ellipse cx="206" cy="312" rx="15" ry="10" transform="rotate(-18 206 312)"/><ellipse cx="238" cy="208" rx="15" ry="10" transform="rotate(35 238 208)"/></g><g fill="#e6b577"><ellipse cx="170" cy="303" rx="12" ry="6" transform="rotate(20 170 303)"/><ellipse cx="204" cy="309" rx="12" ry="6" transform="rotate(-18 204 309)"/><ellipse cx="236" cy="205" rx="12" ry="6" transform="rotate(35 236 205)"/></g></g>
+</g></svg>
+</div></header>
+<main>
+<p id="status" role="status" hidden></p>
+<section data-view="today"><div id="advice"></div><h2>What to eat</h2><ul id="meals"></ul></section>
+<section data-view="menu" hidden><h2>Seven-day Ghanaian menu</h2><p>Add portions to suit your appetite. Every day also has a 10 am snack, a bedtime glass of milk or yoghurt, and one shake.</p><div class="week" id="week"></div></section>
+<section data-view="workout" hidden><h2 id="wname"></h2><p id="wnote"></p><div class="acts" id="wpick"></div><ul id="moves"></ul>
+<div class="note timer"><h3>Rest between sets</h3><p class="big" id="clock" role="timer">1:00</p><div class="acts"><button class="go" data-act="timer" data-n="60">Rest 1 minute</button><button data-act="timer" data-n="90">90 seconds</button><button data-act="timer" data-n="0">Stop</button></div></div>
+<p>New to exercise? Do two sets instead of three. Start with light resistance, add more as you get stronger, and rest or walk gently on the other days. Stop if anything hurts.</p></section>
+<section data-view="progress" hidden><div class="two"><div><h2>Your weight</h2><svg id="chart" role="img" aria-label="Line chart of your weight. The same figures are listed below."></svg><p id="tip"></p>
+<form id="weighform" novalidate><div class="f3"><label>Weight, kg<input id="w-kg" inputmode="decimal" autocomplete="off"></label><label>Date<input id="w-date" type="date"></label><button class="go">Save</button></div><p class="err" id="w-err" role="alert" hidden></p></form><ul id="log"></ul></div>
+<div><h2>First four weeks</h2><ol id="four"></ol><div id="calc"></div></div></div></section>
+<section data-view="kitchen" hidden><div class="two"><div><h2>Weight-gain shake</h2><div class="note"><ul><li>2 ripe bananas</li><li>250 ml whole milk</li><li>2 tablespoons peanut butter</li><li>4 tablespoons oats</li><li>1 teaspoon honey, if you like</li></ul></div><p>Blend until smooth. Drink one a day between meals, not in place of a meal.</p><h2 class="gap">Habits that help</h2><ul><li class="row">Don’t skip breakfast, or any meal because you are studying.</li><li class="row">Sleep 7 to 9 hours.</li><li class="row">Drink about 6 to 8 glasses of water, more in hot weather.</li><li class="row">Weigh yourself once a week, under similar conditions.</li><li class="row">Avoid weight-gain pills and appetite stimulants that were not prescribed for you.</li></ul></div>
+<div><h2>Keep in the kitchen</h2><ul id="shop"></ul><button class="sm" data-act="clearshop" style="margin-top:14px">Clear all ticks</button></div></div></section>
+</main>
+<footer>
+<p>These targets are starting estimates, not a prescription. If your BMI is below 18.5, book a routine medical check, even if you have always been slim.</p>
+<p>See a healthcare professional if you lose weight unexpectedly, or eat more for several weeks without gaining.</p>
+<div class="acts"><button data-act="install" id="installbtn" hidden>Install app</button><button data-act="backup">Save a backup</button><button data-act="restore">Restore a backup</button></div>
+<p id="ioshint" hidden>To install on iPhone, tap Share in Safari, then Add to Home Screen.</p>
+<p>Your plan is kept on this device only. Save a backup to move it to another one.</p>
+<input type="file" id="backupfile" accept=".json,application/json" hidden>
+</footer>
+<dialog id="setup" aria-labelledby="sh"><form id="setupform" novalidate><h2 id="sh">Your targets</h2>
+<div class="f3"><label>Weight, kg<input id="s-kg" inputmode="decimal" autocomplete="off"></label><label>Height, cm<input id="s-cm" inputmode="decimal" autocomplete="off"></label><label>Age<input id="s-age" inputmode="numeric" autocomplete="off"></label></div>
+<label>Sex, for the calorie formula<select id="s-sex"><option value="">Rather not say</option><option value="f">Female</option><option value="m">Male</option></select></label>
+<label>Your usual day<select id="s-act"><option value="1.3">Mostly sitting or studying</option><option value="1.5">Walking around often</option><option value="1.7">Very physically active</option></select></label>
+<p class="err" id="s-err" role="alert" hidden></p><div class="acts"><button class="go">Save targets</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body></html>

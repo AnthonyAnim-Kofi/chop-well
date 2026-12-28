@@ -1,0 +1,265 @@
+import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOUR_WEEKS } from './data.js';
+import { iso, parse, gap, logs, targets, trend, checkProfile } from './targets.js';
+import { load, persist, onOtherWindow, toBackup, fromBackup } from './store.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const nice = s => parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const num = v => parseFloat(String(v).replace(',', '.'));
+const fmt = n => n.toLocaleString('en-GB');
+const kg = n => Math.round(n * 10) / 10 + ' kg';
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
+
+let S = load(), off = 0, plan = null, today = iso(new Date());
+
+const shownDay = () => { const d = new Date(); d.setDate(d.getDate() + off); return d; };
+const record = () => S.days[iso(shownDay())] || {};
+const view = () => { const h = location.hash.slice(1); return document.querySelector(`[data-view="${CSS.escape(h)}"]`) ? h : 'today'; };
+const tickBtn = (id, act, data, on, label) => `<button class="tick" id="${id}" data-act="${act}" data-id="${esc(data)}" aria-pressed="${!!on}" aria-label="${esc(label)}">${CHECK}</button>`;
+
+// ---------- drawing the page ----------
+function adviceHtml() {
+  const t = targets(S.profile, S.weights), r = trend(S.profile, S.weights);
+  let o = '';
+  if (t && t.bmi < 18.5) o += `<div class="note"><p><b>Your BMI is ${t.bmi.toFixed(1)}, below the healthy adult range of 18.5 to 24.9.</b> Arrange a routine medical check to rule out an underlying cause.</p></div>`;
+  if (r?.kind === 'losing') o += `<div class="note"><p><b>You are down ${kg(r.by)} since ${nice(r.since)}.</b> If you were not expecting that, speak with a healthcare professional.</p></div>`;
+  if (r?.kind === 'steady') o += `<div class="note"><p><b>Your weight has held steady since ${nice(r.since)}.</b> Eating about 150 kcal more a day is the next step, such as a second handful of groundnuts.</p><button class="go" data-act="step">Raise my daily target</button></div>`;
+  if (r?.kind === 'maxed') o += `<div class="note"><p><b>Your weight is still steady after two increases.</b> Speak with a healthcare professional before adding more.</p></div>`;
+  return o;
+}
+
+function renderToday(dayName) {
+  const x = record(), eaten = x.eaten || {}, n = SLOTS.filter(s => eaten[s.id]).length, t = targets(S.profile, S.weights);
+  $('dayname').textContent = (off === 0 ? 'Today, ' : off === -1 ? 'Yesterday, ' : '') + dayName + ' ' + nice(iso(shownDay()));
+  $('nextday').disabled = off >= 0;
+  $('title').textContent = n === SLOTS.length ? 'Bowl full. Well done!' : n ? `${n} of ${SLOTS.length} eaten` : 'Fill your bowl';
+  document.querySelectorAll('.food').forEach((e, i) => e.classList.toggle('on', i < n));
+  $('facts').innerHTML = t ? [
+    [t.c[0] === t.c[1] ? fmt(t.c[0]) : fmt(t.c[0]) + '–' + fmt(t.c[1]), 'kcal a day'],
+    [t.protein.join('–') + ' g', 'protein a day'],
+    [t.gain ? kg(t.w) + ' → ' + kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, now hold steady'],
+  ].map(a => `<div><b class="big">${a[0]}</b><span>${a[1]}</span></div>`).join('')
+    : '<p>Tick each meal as you eat it. Add your measurements to get daily calorie, protein and weight goals.</p>';
+  $('setupbtn').textContent = t ? 'Edit my targets' : 'Set my targets';
+  $('setupbtn').className = t ? '' : 'go';
+  $('advice').innerHTML = adviceHtml();
+  $('meals').innerHTML = SLOTS.map(s => `<li class="row">${tickBtn('eat-' + s.id, 'eat', s.id, eaten[s.id], s.name + ' eaten')}<div><small>${s.time}, ${s.name.toLowerCase()}</small><b>${esc(x.swap?.[s.id] || s.dish(dayName))}</b></div>${s.swaps ? `<button class="sm" id="swap-${s.id}" data-act="swap" data-id="${s.id}" aria-label="Swap ${s.name.toLowerCase()}">Swap</button>` : ''}</li>`).join('');
+}
+
+function renderMenu() {
+  const now = DAYS[new Date().getDay()];
+  $('week').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]).map(k => `<div class="${k === now ? 'now' : ''}"><h3>${k}</h3><dl>${['Breakfast', 'Lunch', 'Snack', 'Dinner'].map((m, i) => `<dt>${m}</dt><dd>${MENU[k][i]}</dd>`).join('')}</dl></div>`).join('');
+}
+
+function renderWorkout(dayName) {
+  const wd = plan || (WORKOUTS[dayName] ? dayName : { Tuesday: 'Wednesday', Thursday: 'Friday' }[dayName] || 'Monday');
+  const [name, moves] = WORKOUTS[wd], sets = record().sets?.[wd] || {};
+  $('wname').textContent = name;
+  $('wnote').textContent = dayName === wd ? 'Tap a circle after each set.' : `${dayName} is ${WORKOUTS[dayName] ? 'for ' + WORKOUTS[dayName][0].toLowerCase() : 'a rest day'}. This is the ${wd} session.`;
+  $('wpick').innerHTML = Object.keys(WORKOUTS).map(k => `<button id="pick-${k}" data-act="pick" data-id="${k}" aria-pressed="${k === wd}" class="${k === wd ? 'go' : ''}">${k}</button>`).join('');
+  $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="row move"><div><b>${m}</b><small>${count} × ${reps}</small></div><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></li>`).join('');
+}
+
+function renderProgress() {
+  const l = logs(S.weights), t = targets(S.profile, S.weights), week = l.length ? Math.min(4, Math.floor(gap(l[0][0], today) / 7) + 1) : 0;
+  $('w-date').max = today;
+  $('four').innerHTML = FOUR_WEEKS.map((f, i) => `<li class="row"><span class="big" style="width:26px">${i + 1}</span><div>${f}${i + 1 === week ? '<small><b>You are here</b></small>' : ''}</div></li>`).join('');
+  $('log').innerHTML = l.slice().reverse().map(([k, w]) => `<li class="row"><div><b>${kg(w)}</b><small>${nice(k)}</small></div><button class="sm" data-act="del" data-id="${k}" aria-label="Delete ${nice(k)}">Delete</button></li>`).join('');
+  $('calc').innerHTML = t ? `<h3>How your targets are worked out</h3><p>Calories use the Mifflin-St Jeor formula times your activity level${t.gain ? ', plus 400 kcal for gaining' : ''}${S.profile.extra ? `, plus the ${S.profile.extra} kcal you added` : ''}. Protein is about 1.35 to 1.6 g per kg. A healthy BMI at your height starts at ${kg(t.lo)}. ${t.gain ? `At about 0.25 kg a week, ${kg(t.goal)} is roughly ${Math.ceil((t.goal - t.w) / .25)} weeks away.` : ''}</p>` : '';
+  drawChart(l, t);
+}
+
+function drawChart(l, t) {
+  const svg = $('chart'), W = svg.clientWidth, H = 230;
+  if (!W) return;
+  svg.onpointermove = svg.onpointerleave = null;
+  if (!l.length) {
+    svg.innerHTML = `<rect width="${W}" height="${H}" rx="14" fill="var(--tint)"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--ink)" font-size="16">Your first weigh-in starts the line</text>`;
+    $('tip').textContent = '';
+    return;
+  }
+  const ys = l.map(p => p[1]).concat(t?.gain ? [t.goal] : []), a = Math.floor(Math.min(...ys) - 1), b = Math.ceil(Math.max(...ys) + 1);
+  const from = l[0][0], span = Math.max(28, gap(from, l.at(-1)[0])), step = Math.max(1, Math.ceil((b - a) / 5));
+  const X = k => 36 + (W - 52) * gap(from, k) / span, Y = w => 16 + (H - 46) * (b - w) / (b - a);
+  const end = parse(from); end.setDate(end.getDate() + span);
+  let g = '';
+  for (let i = a; i <= b; i += step) g += `<path d="M36 ${Y(i)}H${W}" stroke="var(--line)"/><text x="0" y="${Y(i) + 5}" font-size="13" fill="var(--soft)">${i}</text>`;
+  if (t?.gain) g += `<path d="M36 ${Y(t.goal)}H${W}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5"/><text x="${W - 4}" y="${Y(t.goal) - 7}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">Goal ${kg(t.goal)}</text>`;
+  svg.innerHTML = g + `<text x="36" y="${H - 4}" font-size="13" fill="var(--soft)">${nice(from)}</text><text x="${W}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${nice(iso(end))}</text><path d="M${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round"/>` + l.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`).join('') + '<path id="hair" stroke="var(--ink)"/>';
+  const show = p => { $('tip').textContent = `${nice(p[0])}: ${kg(p[1])}`; };
+  show(l.at(-1));
+  svg.onpointermove = e => {
+    const x = e.clientX - svg.getBoundingClientRect().left, p = l.reduce((m, q) => Math.abs(X(q[0]) - x) < Math.abs(X(m[0]) - x) ? q : m);
+    $('hair').setAttribute('d', `M${X(p[0])} 16V${H - 30}`);
+    show(p);
+  };
+  svg.onpointerleave = () => { $('hair').removeAttribute('d'); show(l.at(-1)); };
+}
+
+function renderKitchen() {
+  $('shop').innerHTML = KITCHEN.map(([item, why], i) => `<li class="row">${tickBtn('shop-' + i, 'shop', item, S.shop[item], item + ' in stock')}<div><b>${item}</b><small>${why}</small></div></li>`).join('');
+}
+
+function render() {
+  const v = view(), dayName = DAYS[shownDay().getDay()];
+  document.querySelectorAll('[data-view]').forEach(e => { e.hidden = e.dataset.view !== v; });
+  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('hero').hidden = v !== 'today';
+  ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen })[v](dayName);
+}
+
+// ---------- saving ----------
+let toastTimer;
+function toast(message, undo) {
+  clearTimeout(toastTimer);
+  const t = $('toast');
+  t.textContent = message;
+  if (undo) {
+    const b = document.createElement('button');
+    b.textContent = 'Undo';
+    b.onclick = () => { t.hidden = true; undo(); };
+    t.append(b);
+  }
+  t.hidden = false;
+  toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+// Applies a change to a copy. Returns a function that puts back what it replaced.
+function change(f) {
+  $('toast').hidden = true; // an older Undo would also throw away this change
+  const before = S, next = structuredClone(S);
+  f(next);
+  S = next;
+  $('status').hidden = persist(S);
+  $('status').textContent = 'This browser is not letting the app save. Changes will be lost when you close it.';
+  render();
+  return () => change(s => Object.assign(s, structuredClone(before)));
+}
+function changeDay(f) {
+  const k = iso(shownDay());
+  return change(s => { f(s.days[k] = { eaten: {}, swap: {}, sets: {}, ...s.days[k] }); });
+}
+const flip = (o, k) => { if (o[k]) delete o[k]; else o[k] = true; };
+
+// ---------- rest timer ----------
+let ticking, audio;
+function ding() {
+  navigator.vibrate?.([200, 100, 200]);
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = 880;
+  g.gain.setValueAtTime(.25, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + .7);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + .7);
+}
+function startTimer(seconds) {
+  clearInterval(ticking);
+  if (!seconds) { $('clock').textContent = '1:00'; return; }
+  try { audio ??= new AudioContext(); audio.resume(); } catch {}
+  const end = Date.now() + seconds * 1000;
+  const f = () => {
+    const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    $('clock').textContent = s ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Go! Next set';
+    if (!s) { clearInterval(ticking); ding(); }
+  };
+  ticking = setInterval(f, 250);
+  f();
+}
+
+// ---------- buttons ----------
+let installPrompt;
+const ACT = {
+  day(b) { off = Math.min(0, off + +b.dataset.n); plan = null; render(); },
+  eat(b) { changeDay(x => flip(x.eaten, b.dataset.id)); },
+  swap(b) {
+    const s = SLOTS.find(s => s.id === b.dataset.id), now = record().swap?.[s.id] || s.dish(DAYS[shownDay().getDay()]);
+    changeDay(x => { x.swap[s.id] = s.swaps[(s.swaps.indexOf(now) + 1) % s.swaps.length]; });
+  },
+  pick(b) { plan = b.dataset.id; render(); },
+  set(b) { const [w, k] = b.dataset.id.split('|'); changeDay(x => flip(x.sets[w] ??= {}, k)); },
+  shop(b) { change(s => flip(s.shop, b.dataset.id)); },
+  clearshop() { toast('Ticks cleared.', change(s => { s.shop = {}; })); },
+  del(b) { toast('Weigh-in deleted.', change(s => { delete s.weights[b.dataset.id]; })); },
+  step() { toast('Daily target raised by 150 kcal.', change(s => { s.profile.extra = (s.profile.extra || 0) + 150; s.profile.stepped = logs(s.weights).at(-1)[0]; })); },
+  setup() {
+    const p = S.profile, t = targets(p, S.weights);
+    $('setupform').reset();
+    if (p) { $('s-kg').value = t.w; $('s-cm').value = p.cm; $('s-age').value = p.age; $('s-sex').value = p.sex; $('s-act').value = String(p.act); }
+    showError('s-err', '');
+    $('setup').showModal();
+  },
+  close() { $('setup').close(); },
+  timer(b) { startTimer(+b.dataset.n); },
+  async install() { await installPrompt?.prompt(); installPrompt = null; $('installbtn').hidden = true; },
+  async backup() {
+    const file = new File([toBackup(S)], `chop-well-backup-${today}.json`, { type: 'application/json' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Backup saved to your downloads.');
+  },
+  restore() { $('backupfile').click(); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const { id } = b;
+  ACT[b.dataset.act](b);
+  // Redrawing replaces the button, so give focus back for keyboard users.
+  if (id && !$('setup').open) $(id)?.focus({ preventScroll: true });
+});
+
+const showError = (id, m) => { $(id).textContent = m; $(id).hidden = !m; };
+$('setupform').addEventListener('submit', e => {
+  e.preventDefault();
+  const p = { kg: num($('s-kg').value), cm: num($('s-cm').value), age: num($('s-age').value) };
+  if (p.cm < 3) p.cm = Math.round(p.cm * 1000) / 10; // typed in metres
+  const error = checkProfile(p);
+  if (error) return showError('s-err', error);
+  const t = targets(S.profile, S.weights);
+  change(s => {
+    s.profile = { ...s.profile, ...p, sex: $('s-sex').value, act: +$('s-act').value };
+    if (!t || t.w !== p.kg) s.weights[today] = p.kg;
+  });
+  $('setup').close();
+  toast('Targets saved.');
+});
+$('weighform').addEventListener('submit', e => {
+  e.preventDefault();
+  const w = num($('w-kg').value), d = $('w-date').value || today;
+  if (!(w >= 25 && w <= 250)) return showError('w-err', 'Enter a weight between 25 and 250 kg.');
+  if (d > today) return showError('w-err', 'Choose today or an earlier date.');
+  showError('w-err', '');
+  const had = S.weights[d], undo = change(s => { s.weights[d] = Math.round(w * 10) / 10; });
+  $('weighform').reset();
+  toast(had ? 'Weigh-in updated.' : 'Weigh-in saved.', undo);
+});
+$('backupfile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = fromBackup(await file.text());
+    toast('Backup restored.', change(s => Object.assign(s, data)));
+  } catch { toast('That file is not a Chop Well backup.'); }
+});
+
+// ---------- app lifecycle ----------
+addEventListener('hashchange', () => { off = 0; plan = null; render(); scrollTo(0, 0); });
+function newDay() { const n = iso(new Date()); if (n !== today) { today = n; off = 0; render(); } }
+setInterval(newDay, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+onOtherWindow(() => { S = load(); render(); });
+new ResizeObserver(() => { if (view() === 'progress') drawChart(logs(S.weights), targets(S.profile, S.weights)); }).observe($('chart'));
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('installbtn').hidden = false; });
+addEventListener('appinstalled', () => { $('installbtn').hidden = true; });
+$('ioshint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || !!navigator.standalone;
+navigator.storage?.persist?.(); // ask the browser not to clear the plan when space runs low
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+render();

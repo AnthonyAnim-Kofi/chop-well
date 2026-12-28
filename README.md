@@ -1,0 +1,28 @@
+# Chop Well
+
+A healthy weight-gain planner built around Ghanaian meals. It installs on phones and computers and works offline.
+
+## Use it on this PC
+1. Double-click `Start Chop Well.cmd`. The app opens in your browser.
+2. In Chrome or Edge, press **Install app** at the bottom of the page.
+3. Once installed, it opens from the Start menu, even with the black window closed.
+
+## Put it on a phone
+Phones only install apps from a secure (https) address, so the `app` folder has to be hosted. Any static host works, such as Netlify, Cloudflare Pages or GitHub Pages. There is nothing to build: upload the contents of `app`.
+- **Android:** open the address in Chrome and press **Install app**.
+- **iPhone:** open it in Safari, tap Share, then Add to Home Screen.
+
+## Your data
+Everything stays on the device. Devices do not sync. Use **Save a backup** and **Restore a backup** at the bottom of the page to move your plan. Clearing the browser's site data erases it.
+
+## Change things
+- Meals, workouts and kitchen list: `app/data.js`
+- Calorie and weight goals: `app/targets.js`
+- After any change, raise `VERSION` in `app/sw.js` so installed copies update.
+- Check the goal maths: `node --test`
+
+## Publish an update
+The live site is the `gh-pages` branch, a copy of the `app` folder. After committing to `main`:
+
+    git push origin main
+    git subtree push --prefix app origin gh-pages
