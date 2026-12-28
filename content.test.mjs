@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, photoFor, nextMeal } from './app/data.js';
+import { PHOTOS } from './app/photos.js';
+globalThis.matchMedia = () => ({ matches: false });
+const { figure } = await import('./app/figures.js');
+
+test('every dish and ingredient has a credited photo', () => {
+  const names = [...DAYS.flatMap(d => MENU[d]), ...SLOTS.flatMap(s => [s.dish('Monday'), ...(s.swaps || [])]), ...KITCHEN.map(k => k[0])];
+  for (const n of names) {
+    const k = photoFor(n), p = PHOTOS[k];
+    assert.ok(p && p.by && p.lic && p.page && p.licurl, `${n} -> ${k}`);
+    assert.ok(existsSync(`app/photos/${k}.jpg`), k);
+  }
+});
+test('every exercise has a figure', () => { for (const [, moves] of Object.values(WORKOUTS)) for (const [m] of moves) assert.ok(figure(photoFor(m)), m); });
+test('offline copy includes every app file', () => {
+  const sw = readFileSync('app/sw.js', 'utf8');
+  for (const f of readdirSync('app/photos')) assert.ok(sw.includes(f.replace('.jpg', '')), f);
+  for (const f of readdirSync('app')) if (f.endsWith('.js') && f !== 'sw.js') assert.ok(sw.includes(`'${f}'`), f);
+});
+test('featured meal follows the clock', () => {
+  assert.deepEqual(nextMeal({}, 8), { id: 'breakfast', late: false });
+  assert.deepEqual(nextMeal({}, 12), { id: 'lunch', late: false });
+  assert.deepEqual(nextMeal({ bedtime: true }, 23), { id: 'breakfast', late: true });
+  assert.equal(nextMeal(Object.fromEntries(SLOTS.map(s => [s.id, true])), 12), undefined);
+});

@@ -1,4 +1,6 @@
-import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOUR_WEEKS } from './data.js';
+import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOUR_WEEKS, photoFor, nextMeal } from './data.js';
+import { PHOTOS } from './photos.js';
+import { figure } from './figures.js';
 import { iso, parse, gap, logs, targets, trend, checkProfile } from './targets.js';
 import { load, persist, onOtherWindow, toBackup, fromBackup } from './store.js';
 
@@ -10,12 +12,32 @@ const fmt = n => n.toLocaleString('en-GB');
 const kg = n => Math.round(n * 10) / 10 + ' kg';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
 
-let S = load(), off = 0, plan = null, today = iso(new Date());
+const HISTORY = 28; // days shown in the strip
+let S = load(), off = 0, plan = null, menuDay = null, today = iso(new Date());
 
 const shownDay = () => { const d = new Date(); d.setDate(d.getDate() + off); return d; };
 const record = () => S.days[iso(shownDay())] || {};
 const view = () => { const h = location.hash.slice(1); return document.querySelector(`[data-view="${CSS.escape(h)}"]`) ? h : 'today'; };
 const tickBtn = (id, act, data, on, label) => `<button class="tick" id="${id}" data-act="${act}" data-id="${esc(data)}" aria-pressed="${!!on}" aria-label="${esc(label)}">${CHECK}</button>`;
+
+const photo = (name, cls = '') => { const k = photoFor(name); return PHOTOS[k] ? `<img class="${cls}" src="photos/${k}.jpg" alt="" loading="lazy">` : `<span class="nophoto ${cls}"></span>`; };
+const eatenOn = k => SLOTS.filter(s => S.days[k]?.eaten?.[s.id]).length;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function celebrate() {
+  if (calm()) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  document.body.append(box);
+  const colours = ['#fbc93d', '#c4562a', '#2f7a35', '#f6dfae', '#b92d1a'];
+  for (let i = 0; i < 36; i++) {
+    const c = document.createElement('i'), x = (Math.random() - .5) * innerWidth * .9;
+    c.style.background = colours[i % colours.length];
+    box.append(c);
+    c.animate([{ transform: 'translate(0,0) scale(.4)', opacity: 1 }, { transform: `translate(${x * .8}px,${-180 - Math.random() * 220}px) rotate(${x}deg)`, opacity: 1, offset: .4 }, { transform: `translate(${x}px,${innerHeight * .5}px) rotate(${x * 3}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 700, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' });
+  }
+  setTimeout(() => box.remove(), 2400);
+}
 
 // ---------- drawing the page ----------
 function adviceHtml() {
@@ -29,40 +51,64 @@ function adviceHtml() {
 }
 
 function renderToday(dayName) {
-  const x = record(), eaten = x.eaten || {}, n = SLOTS.filter(s => eaten[s.id]).length, t = targets(S.profile, S.weights);
+  const x = record(), eaten = x.eaten || {}, total = SLOTS.length, n = eatenOn(iso(shownDay())), t = targets(S.profile, S.weights);
+  const next = off === 0 ? nextMeal(eaten, new Date().getHours()) : null;
   $('dayname').textContent = (off === 0 ? 'Today, ' : off === -1 ? 'Yesterday, ' : '') + dayName + ' ' + nice(iso(shownDay()));
-  $('nextday').disabled = off >= 0;
-  $('title').textContent = n === SLOTS.length ? 'Bowl full. Well done!' : n ? `${n} of ${SLOTS.length} eaten` : 'Fill your bowl';
+  $('title').textContent = n === total ? 'Bowl full. Well done!' : n ? `${n} of ${total} eaten` : 'Fill your bowl';
+  $('lead').textContent = t ? '' : 'Tick each meal as you eat it. Add your measurements for daily calorie, protein and weight goals.';
   document.querySelectorAll('.food').forEach((e, i) => e.classList.toggle('on', i < n));
   $('facts').innerHTML = t ? [
     [t.c[0] === t.c[1] ? fmt(t.c[0]) : fmt(t.c[0]) + '–' + fmt(t.c[1]), 'kcal a day'],
     [t.protein.join('–') + ' g', 'protein a day'],
-    [t.gain ? kg(t.w) + ' → ' + kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, now hold steady'],
-  ].map(a => `<div><b class="big">${a[0]}</b><span>${a[1]}</span></div>`).join('')
-    : '<p>Tick each meal as you eat it. Add your measurements to get daily calorie, protein and weight goals.</p>';
-  $('setupbtn').textContent = t ? 'Edit my targets' : 'Set my targets';
-  $('setupbtn').className = t ? '' : 'go';
+    [t.gain ? kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, hold steady'],
+  ].map(a => `<div><b class="big">${a[0]}</b><span>${a[1]}</span></div>`).join('') : '';
+  $('setupbtn').textContent = t ? 'Edit targets' : 'Set my targets';
+  $('setupbtn').className = t ? 'sm' : 'go';
+  const strip = $('strip'), keep = strip.childElementCount ? strip.scrollLeft : 1e6;
+  strip.innerHTML = Array.from({ length: HISTORY }, (_, i) => i - HISTORY + 1).map(o => {
+    const d = new Date(); d.setDate(d.getDate() + o);
+    const c = eatenOn(iso(d));
+    return `<button id="day${-o}" data-act="day" data-n="${o}" aria-pressed="${o === off}" aria-label="${DAYS[d.getDay()]} ${nice(iso(d))}, ${c} of ${total} eaten"><small>${DAYS[d.getDay()].slice(0, 3)}</small><span class="ring" style="--p:${Math.round(c / total * 100)}%"><b>${d.getDate()}</b></span></button>`;
+  }).join('');
+  strip.scrollLeft = keep;
   $('advice').innerHTML = adviceHtml();
-  $('meals').innerHTML = SLOTS.map(s => `<li class="row">${tickBtn('eat-' + s.id, 'eat', s.id, eaten[s.id], s.name + ' eaten')}<div><small>${s.time}, ${s.name.toLowerCase()}</small><b>${esc(x.swap?.[s.id] || s.dish(dayName))}</b></div>${s.swaps ? `<button class="sm" id="swap-${s.id}" data-act="swap" data-id="${s.id}" aria-label="Swap ${s.name.toLowerCase()}">Swap</button>` : ''}</li>`).join('');
+  $('meals').innerHTML = SLOTS.map(s => {
+    const dish = x.swap?.[s.id] || s.dish(dayName), on = !!eaten[s.id], low = s.name.toLowerCase();
+    const swap = s.swaps ? `<button class="sm" id="swap-${s.id}" data-act="swap" data-id="${s.id}" aria-label="Swap ${low}">Swap</button>` : '';
+    return s.id === next?.id
+      ? `<li class="meal next">${photo(dish)}<div><small>${next.late ? 'Not ticked yet' : 'Next up'}, ${s.time === 'Any time' ? low : s.time}</small><b>${esc(dish)}</b><div class="acts"><button class="go" id="eat-${s.id}" data-act="eat" data-id="${s.id}" aria-pressed="false" aria-label="${s.name} eaten">I ate this</button>${swap}</div></div></li>`
+      : `<li class="meal${on ? ' done' : ''}">${photo(dish)}<div><small>${s.time}, ${low}</small><b>${esc(dish)}</b>${swap}</div>${tickBtn('eat-' + s.id, 'eat', s.id, on, s.name + ' eaten')}</li>`;
+  }).join('');
 }
 
 function renderMenu() {
-  const now = DAYS[new Date().getDay()];
-  $('week').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]).map(k => `<div class="${k === now ? 'now' : ''}"><h3>${k}</h3><dl>${['Breakfast', 'Lunch', 'Snack', 'Dinner'].map((m, i) => `<dt>${m}</dt><dd>${MENU[k][i]}</dd>`).join('')}</dl></div>`).join('');
+  const now = DAYS[new Date().getDay()], day = menuDay || now;
+  $('menudays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]).map(k => `<button id="menu-${k}" data-act="menuday" data-id="${k}" aria-pressed="${k === day}" aria-label="${k}">${k.slice(0, 3)}</button>`).join('');
+  $('menuday').textContent = day + (day === now ? ', today' : '');
+  $('menucards').innerHTML = ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map((m, i) => `<article class="card">${photo(MENU[day][i])}<div><small>${m}</small><b>${MENU[day][i]}</b></div></article>`).join('');
 }
 
+const workoutDay = dayName => plan || (WORKOUTS[dayName] ? dayName : { Tuesday: 'Wednesday', Thursday: 'Friday' }[dayName] || 'Monday');
+const setsDone = wd => { const sets = record().sets?.[wd] || {}; return WORKOUTS[wd][1].reduce((n, [, c], i) => n + Array.from({ length: c }, (_, j) => sets[i + '-' + j]).filter(Boolean).length, 0); };
+const setsTotal = wd => WORKOUTS[wd][1].reduce((n, m) => n + m[1], 0);
+
 function renderWorkout(dayName) {
-  const wd = plan || (WORKOUTS[dayName] ? dayName : { Tuesday: 'Wednesday', Thursday: 'Friday' }[dayName] || 'Monday');
-  const [name, moves] = WORKOUTS[wd], sets = record().sets?.[wd] || {};
+  const wd = workoutDay(dayName), [name, moves] = WORKOUTS[wd], sets = record().sets?.[wd] || {}, n = setsDone(wd), all = setsTotal(wd);
   $('wname').textContent = name;
   $('wnote').textContent = dayName === wd ? 'Tap a circle after each set.' : `${dayName} is ${WORKOUTS[dayName] ? 'for ' + WORKOUTS[dayName][0].toLowerCase() : 'a rest day'}. This is the ${wd} session.`;
-  $('wpick').innerHTML = Object.keys(WORKOUTS).map(k => `<button id="pick-${k}" data-act="pick" data-id="${k}" aria-pressed="${k === wd}" class="${k === wd ? 'go' : ''}">${k}</button>`).join('');
-  $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="row move"><div><b>${m}</b><small>${count} × ${reps}</small></div><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></li>`).join('');
+  $('wpick').innerHTML = Object.keys(WORKOUTS).map(k => `<button id="pick-${k}" data-act="pick" data-id="${k}" aria-pressed="${k === wd}">${k}</button>`).join('');
+  $('wbar').style.width = n / all * 100 + '%';
+  $('wcount').textContent = n === all ? 'All sets done. Great work!' : `${n} of ${all} sets done`;
+  $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="card">${figure(photoFor(m))}<div><b>${m}</b><small>${count} × ${reps}</small><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></div></li>`).join('');
 }
 
 function renderProgress() {
   const l = logs(S.weights), t = targets(S.profile, S.weights), week = l.length ? Math.min(4, Math.floor(gap(l[0][0], today) / 7) + 1) : 0;
   $('w-date').max = today;
+  const start = l.length ? l[0][1] : t?.w, done = t ? (t.gain ? Math.max(0, Math.min(1, (t.w - start) / (t.goal - start))) : 1) : 0;
+  $('ptitle').textContent = !t ? 'Watch yourself grow' : t.gain ? `${kg(t.goal - t.w)} to your next goal` : 'Goal reached. Hold steady';
+  $('pbar').style.width = done * 100 + '%';
+  $('pnote').textContent = !t ? 'Set your targets on the Today screen to see your goal here.' : t.gain ? `Started at ${kg(start)}, now ${kg(t.w)}, aiming for ${kg(t.goal)}` : `Now ${kg(t.w)}`;
   $('four').innerHTML = FOUR_WEEKS.map((f, i) => `<li class="row"><span class="big" style="width:26px">${i + 1}</span><div>${f}${i + 1 === week ? '<small><b>You are here</b></small>' : ''}</div></li>`).join('');
   $('log').innerHTML = l.slice().reverse().map(([k, w]) => `<li class="row"><div><b>${kg(w)}</b><small>${nice(k)}</small></div><button class="sm" data-act="del" data-id="${k}" aria-label="Delete ${nice(k)}">Delete</button></li>`).join('');
   $('calc').innerHTML = t ? `<h3>How your targets are worked out</h3><p>Calories use the Mifflin-St Jeor formula times your activity level${t.gain ? ', plus 400 kcal for gaining' : ''}${S.profile.extra ? `, plus the ${S.profile.extra} kcal you added` : ''}. Protein is about 1.35 to 1.6 g per kg. A healthy BMI at your height starts at ${kg(t.lo)}. ${t.gain ? `At about 0.25 kg a week, ${kg(t.goal)} is roughly ${Math.ceil((t.goal - t.w) / .25)} weeks away.` : ''}</p>` : '';
@@ -97,14 +143,18 @@ function drawChart(l, t) {
 }
 
 function renderKitchen() {
-  $('shop').innerHTML = KITCHEN.map(([item, why], i) => `<li class="row">${tickBtn('shop-' + i, 'shop', item, S.shop[item], item + ' in stock')}<div><b>${item}</b><small>${why}</small></div></li>`).join('');
+  const n = KITCHEN.filter(([item]) => S.shop[item]).length;
+  $('kbar').style.width = n / KITCHEN.length * 100 + '%';
+  $('kcount').textContent = `${n} of ${KITCHEN.length} in stock`;
+  $('shop').innerHTML = KITCHEN.map(([item, why], i) => `<li><button id="shop-${i}" data-act="shop" data-id="${esc(item)}" aria-pressed="${!!S.shop[item]}">${photo(item)}<i>${CHECK}</i><b>${item}</b><small>${why}</small></button></li>`).join('');
 }
 
 function render() {
   const v = view(), dayName = DAYS[shownDay().getDay()];
   document.querySelectorAll('[data-view]').forEach(e => { e.hidden = e.dataset.view !== v; });
   document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('hero').hidden = v !== 'today';
+  document.querySelectorAll('[data-head]').forEach(e => { e.hidden = e.dataset.head !== v; });
+  document.body.dataset.v = v;
   ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen })[v](dayName);
 }
 
@@ -155,13 +205,14 @@ function ding() {
 }
 function startTimer(seconds) {
   clearInterval(ticking);
-  if (!seconds) { $('clock').textContent = '1:00'; return; }
+  $('rest').hidden = !seconds;
+  if (!seconds) return;
   try { audio ??= new AudioContext(); audio.resume(); } catch {}
   const end = Date.now() + seconds * 1000;
   const f = () => {
     const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     $('clock').textContent = s ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'Go! Next set';
-    if (!s) { clearInterval(ticking); ding(); }
+    if (!s) { clearInterval(ticking); ding(); ticking = setTimeout(() => { $('rest').hidden = true; }, 4000); }
   };
   ticking = setInterval(f, 250);
   f();
@@ -170,14 +221,26 @@ function startTimer(seconds) {
 // ---------- buttons ----------
 let installPrompt;
 const ACT = {
-  day(b) { off = Math.min(0, off + +b.dataset.n); plan = null; render(); },
-  eat(b) { changeDay(x => flip(x.eaten, b.dataset.id)); },
+  day(b) { off = +b.dataset.n; plan = null; render(); },
+  menuday(b) { menuDay = b.dataset.id; render(); },
+  eat(b) {
+    changeDay(x => flip(x.eaten, b.dataset.id));
+    if (record().eaten[b.dataset.id]) {
+      navigator.vibrate?.(20);
+      if (eatenOn(iso(shownDay())) === SLOTS.length) celebrate();
+    }
+  },
   swap(b) {
     const s = SLOTS.find(s => s.id === b.dataset.id), now = record().swap?.[s.id] || s.dish(DAYS[shownDay().getDay()]);
     changeDay(x => { x.swap[s.id] = s.swaps[(s.swaps.indexOf(now) + 1) % s.swaps.length]; });
   },
   pick(b) { plan = b.dataset.id; render(); },
-  set(b) { const [w, k] = b.dataset.id.split('|'); changeDay(x => flip(x.sets[w] ??= {}, k)); },
+  set(b) {
+    const [w, k] = b.dataset.id.split('|');
+    changeDay(x => flip(x.sets[w] ??= {}, k));
+    if (!record().sets[w][k]) return;
+    if (setsDone(w) === setsTotal(w)) { startTimer(0); celebrate(); } else startTimer(60);
+  },
   shop(b) { change(s => flip(s.shop, b.dataset.id)); },
   clearshop() { toast('Ticks cleared.', change(s => { s.shop = {}; })); },
   del(b) { toast('Weigh-in deleted.', change(s => { delete s.weights[b.dataset.id]; })); },
@@ -251,7 +314,7 @@ $('backupfile').addEventListener('change', async e => {
 });
 
 // ---------- app lifecycle ----------
-addEventListener('hashchange', () => { off = 0; plan = null; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { off = 0; plan = null; menuDay = null; render(); scrollTo(0, 0); });
 function newDay() { const n = iso(new Date()); if (n !== today) { today = n; off = 0; render(); } }
 setInterval(newDay, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
@@ -263,3 +326,4 @@ $('ioshint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || !!navigator.st
 navigator.storage?.persist?.(); // ask the browser not to clear the plan when space runs low
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 render();
+$('credits').innerHTML = Object.values(PHOTOS).map(p => `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');

@@ -17,9 +17,11 @@ Everything stays on the device. Devices do not sync. Use **Save a backup** and *
 
 ## Change things
 - Meals, workouts and kitchen list: `app/data.js`
+- Food photos: `app/photos`, with credits in `app/photos.js` (keep the credits, the licences require them)
+- Exercise drawings: `app/figures.js`
 - Calorie and weight goals: `app/targets.js`
 - After any change, raise `VERSION` in `app/sw.js` so installed copies update.
-- Check the goal maths: `node --test`
+- Run the checks: `node --test`
 
 ## Publish an update
 The live site is the `gh-pages` branch, a copy of the `app` folder. After committing to `main`:
