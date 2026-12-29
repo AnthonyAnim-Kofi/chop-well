@@ -18,6 +18,8 @@ test('every exercise has a figure', () => { for (const [, moves] of Object.value
 test('offline copy includes every app file', () => {
   const sw = readFileSync('app/sw.js', 'utf8');
   for (const f of readdirSync('app/photos')) assert.ok(sw.includes(f.replace('.jpg', '')), f);
+  for (const f of readdirSync('app/img')) assert.ok(sw.includes(`'img/${f}'`), f);
+  assert.ok(readFileSync('app/index.html', 'utf8').includes(sw.match(/FONTS = '([^']+)'/)[1]), 'page and offline copy use the same fonts');
   for (const f of readdirSync('app')) if (f.endsWith('.js') && f !== 'sw.js') assert.ok(sw.includes(`'${f}'`), f);
 });
 test('featured meal follows the clock', () => {

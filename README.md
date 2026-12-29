@@ -1,9 +1,9 @@
-# Chop Well
+# HealthPlus
 
 A healthy weight-gain planner built around Ghanaian meals. It installs on phones and computers and works offline.
 
 ## Use it on this PC
-1. Double-click `Start Chop Well.cmd`. The app opens in your browser.
+1. Double-click `Start HealthPlus.cmd`. The app opens in your browser.
 2. In Chrome or Edge, press **Install app** at the bottom of the page.
 3. Once installed, it opens from the Start menu, even with the black window closed.
 
@@ -18,6 +18,8 @@ Everything stays on the device. Devices do not sync. Use **Save a backup** and *
 ## Change things
 - Meals, workouts and kitchen list: `app/data.js`
 - Food photos: `app/photos`, with credits in `app/photos.js` (keep the credits, the licences require them)
+- Hero and shake pictures (made with ChatGPT): `app/img`
+- Colours and type: the first line of `app/styles.css`
 - Exercise drawings: `app/figures.js`
 - Calorie and weight goals: `app/targets.js`
 - After any change, raise `VERSION` in `app/sw.js` so installed copies update.
@@ -28,3 +30,5 @@ The live site is the `gh-pages` branch, a copy of the `app` folder. After commit
 
     git push origin main
     git subtree push --prefix app origin gh-pages
+
+The app was first called Chop Well. The web address and the saved-data key keep that name so existing installs and backups still work.

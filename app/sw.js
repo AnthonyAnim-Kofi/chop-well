@@ -1,8 +1,8 @@
 // Keeps a copy of the app on the device so it opens without internet.
 // Change VERSION whenever any app file changes, or installed copies will keep the old one.
-const VERSION = 'chop-well-2';
-const FONTS = 'https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;600;800&display=swap';
-const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'healthplus-1';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap';
+const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'manifest.webmanifest', 'img/athlete.webp', 'img/shake.jpg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const PHOTOS = 'avocado avocadotoast bananas banku beans beefstew eggs eggsbread fufu groundnuts jollof kenkey kontomire meatfish milk nuts oats okro omelette palava pancakes pbsandwich peanutbutter redred rice ricestew smoothie sweetpotato waakye yam yamegg yoghurt'.split(' ').map(p => `photos/${p}.jpg`);
 
 async function saveFonts(cache) {
@@ -18,7 +18,7 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('chop-well-') && k !== VERSION) await caches.delete(k);
+  for (const k of await caches.keys()) if (/^(chop-well|healthplus)-/.test(k) && k !== VERSION) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', e => {

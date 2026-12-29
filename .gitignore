@@ -1,3 +1,4 @@
 .claude/
 node_modules/
 chop-well-backup-*.json
+healthplus-backup-*.json

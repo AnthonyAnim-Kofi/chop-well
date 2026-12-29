@@ -16,6 +16,6 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
   } catch { res.writeHead(404).end('Not found'); }
 }).on('error', e => {
-  console.error(e.code === 'EADDRINUSE' ? 'Port 8321 is in use. Chop Well may already be running.' : e.message);
+  console.error(e.code === 'EADDRINUSE' ? 'Port 8321 is in use. HealthPlus may already be running.' : e.message);
   process.exit(1);
-}).listen(8321, '127.0.0.1', () => console.log('Chop Well is running at http://localhost:8321'));
+}).listen(8321, '127.0.0.1', () => console.log('HealthPlus is running at http://localhost:8321'));

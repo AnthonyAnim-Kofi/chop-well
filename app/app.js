@@ -29,7 +29,7 @@ function celebrate() {
   const box = document.createElement('div');
   box.className = 'confetti';
   document.body.append(box);
-  const colours = ['#fbc93d', '#c4562a', '#2f7a35', '#f6dfae', '#b92d1a'];
+  const colours = ['#f4a340', '#16a36a', '#166534', '#bce9ca', '#ffd9a3'];
   for (let i = 0; i < 36; i++) {
     const c = document.createElement('i'), x = (Math.random() - .5) * innerWidth * .9;
     c.style.background = colours[i % colours.length];
@@ -54,16 +54,16 @@ function renderToday(dayName) {
   const x = record(), eaten = x.eaten || {}, total = SLOTS.length, n = eatenOn(iso(shownDay())), t = targets(S.profile, S.weights);
   const next = off === 0 ? nextMeal(eaten, new Date().getHours()) : null;
   $('dayname').textContent = (off === 0 ? 'Today, ' : off === -1 ? 'Yesterday, ' : '') + dayName + ' ' + nice(iso(shownDay()));
-  $('title').textContent = n === total ? 'Bowl full. Well done!' : n ? `${n} of ${total} eaten` : 'Fill your bowl';
-  $('lead').textContent = t ? '' : 'Tick each meal as you eat it. Add your measurements for daily calorie, protein and weight goals.';
-  document.querySelectorAll('.food').forEach((e, i) => e.classList.toggle('on', i < n));
+  $('title').textContent = n === total ? 'All meals eaten. Well done!' : n ? `${n} of ${total} meals eaten` : 'Let’s fuel your day';
+  $('lead').textContent = t ? 'Eat better. Train smarter. Live healthier.' : 'Tick each meal as you eat it. Add your measurements to get daily goals.';
+  $('ebar').style.width = n / total * 100 + '%';
   $('facts').innerHTML = t ? [
-    [t.c[0] === t.c[1] ? fmt(t.c[0]) : fmt(t.c[0]) + '–' + fmt(t.c[1]), 'kcal a day'],
-    [t.protein.join('–') + ' g', 'protein a day'],
-    [t.gain ? kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, hold steady'],
-  ].map(a => `<div><b class="big">${a[0]}</b><span>${a[1]}</span></div>`).join('') : '';
+    ['M4 20h16M6 20V9h12v11M9 9a3 3 0 0 1 6 0M12 13v-2', kg(t.w), 'current weight'],
+    ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 12h.01', t.gain ? kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, hold steady'],
+    ['M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3 0-6 2-10Z', t.c[0] === t.c[1] ? fmt(t.c[0]) : fmt(t.c[0]) + '–' + fmt(t.c[1]), 'kcal a day', 'sun'],
+    ['M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11Z', t.protein.join('–') + ' g', 'protein a day', 'sun'],
+  ].map(([d, big, label, tone = '']) => `<div class="stat ${tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><b class="big">${big}</b><span>${label}</span></div>`).join('') : '';
   $('setupbtn').textContent = t ? 'Edit targets' : 'Set my targets';
-  $('setupbtn').className = t ? 'sm' : 'go';
   const strip = $('strip'), keep = strip.childElementCount ? strip.scrollLeft : 1e6;
   strip.innerHTML = Array.from({ length: HISTORY }, (_, i) => i - HISTORY + 1).map(o => {
     const d = new Date(); d.setDate(d.getDate() + o);
@@ -79,6 +79,9 @@ function renderToday(dayName) {
       ? `<li class="meal next">${photo(dish)}<div><small>${next.late ? 'Not ticked yet' : 'Next up'}, ${s.time === 'Any time' ? low : s.time}</small><b>${esc(dish)}</b><div class="acts"><button class="go" id="eat-${s.id}" data-act="eat" data-id="${s.id}" aria-pressed="false" aria-label="${s.name} eaten">I ate this</button>${swap}</div></div></li>`
       : `<li class="meal${on ? ' done' : ''}">${photo(dish)}<div><small>${s.time}, ${low}</small><b>${esc(dish)}</b>${swap}</div>${tickBtn('eat-' + s.id, 'eat', s.id, on, s.name + ' eaten')}</li>`;
   }).join('');
+  const wd = workoutDay(dayName), done = setsDone(wd), all = setsTotal(wd);
+  $('also').innerHTML = `<a class="card link" href="#workout"><small>${wd === dayName ? 'Today’s workout' : wd + '’s workout'}</small><b>${WORKOUTS[wd][0]}</b><small>${done} of ${all} sets done</small><span class="bar"><i style="width:${done / all * 100}%"></i></span></a>`
+    + `<a class="card link" href="#progress"><small>My progress</small><b>${t ? (t.gain ? kg(t.goal - t.w) + ' to your next goal' : 'Goal reached') : 'Add your first weigh-in'}</b><small>Weigh yourself once a week</small></a>`;
 }
 
 function renderMenu() {
@@ -108,7 +111,7 @@ function renderProgress() {
   const start = l.length ? l[0][1] : t?.w, done = t ? (t.gain ? Math.max(0, Math.min(1, (t.w - start) / (t.goal - start))) : 1) : 0;
   $('ptitle').textContent = !t ? 'Watch yourself grow' : t.gain ? `${kg(t.goal - t.w)} to your next goal` : 'Goal reached. Hold steady';
   $('pbar').style.width = done * 100 + '%';
-  $('pnote').textContent = !t ? 'Set your targets on the Today screen to see your goal here.' : t.gain ? `Started at ${kg(start)}, now ${kg(t.w)}, aiming for ${kg(t.goal)}` : `Now ${kg(t.w)}`;
+  $('pnote').textContent = !t ? 'Set your targets on the Dashboard to see your goal here.' : t.gain ? `Started at ${kg(start)}, now ${kg(t.w)}, aiming for ${kg(t.goal)}` : `Now ${kg(t.w)}`;
   $('four').innerHTML = FOUR_WEEKS.map((f, i) => `<li class="row"><span class="big" style="width:26px">${i + 1}</span><div>${f}${i + 1 === week ? '<small><b>You are here</b></small>' : ''}</div></li>`).join('');
   $('log').innerHTML = l.slice().reverse().map(([k, w]) => `<li class="row"><div><b>${kg(w)}</b><small>${nice(k)}</small></div><button class="sm" data-act="del" data-id="${k}" aria-label="Delete ${nice(k)}">Delete</button></li>`).join('');
   $('calc').innerHTML = t ? `<h3>How your targets are worked out</h3><p>Calories use the Mifflin-St Jeor formula times your activity level${t.gain ? ', plus 400 kcal for gaining' : ''}${S.profile.extra ? `, plus the ${S.profile.extra} kcal you added` : ''}. Protein is about 1.35 to 1.6 g per kg. A healthy BMI at your height starts at ${kg(t.lo)}. ${t.gain ? `At about 0.25 kg a week, ${kg(t.goal)} is roughly ${Math.ceil((t.goal - t.w) / .25)} weeks away.` : ''}</p>` : '';
@@ -120,7 +123,7 @@ function drawChart(l, t) {
   if (!W) return;
   svg.onpointermove = svg.onpointerleave = null;
   if (!l.length) {
-    svg.innerHTML = `<rect width="${W}" height="${H}" rx="14" fill="var(--tint)"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--ink)" font-size="16">Your first weigh-in starts the line</text>`;
+    svg.innerHTML = `<rect width="${W}" height="${H}" rx="14" fill="var(--mint)"/><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--ink)" font-size="16">Your first weigh-in starts the line</text>`;
     $('tip').textContent = '';
     return;
   }
@@ -131,7 +134,7 @@ function drawChart(l, t) {
   let g = '';
   for (let i = a; i <= b; i += step) g += `<path d="M36 ${Y(i)}H${W}" stroke="var(--line)"/><text x="0" y="${Y(i) + 5}" font-size="13" fill="var(--soft)">${i}</text>`;
   if (t?.gain) g += `<path d="M36 ${Y(t.goal)}H${W}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5"/><text x="${W - 4}" y="${Y(t.goal) - 7}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">Goal ${kg(t.goal)}</text>`;
-  svg.innerHTML = g + `<text x="36" y="${H - 4}" font-size="13" fill="var(--soft)">${nice(from)}</text><text x="${W}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${nice(iso(end))}</text><path d="M${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round"/>` + l.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`).join('') + '<path id="hair" stroke="var(--ink)"/>';
+  svg.innerHTML = g + `<text x="36" y="${H - 4}" font-size="13" fill="var(--soft)">${nice(from)}</text><text x="${W}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${nice(iso(end))}</text><path d="M${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}" fill="none" stroke="var(--go)" stroke-width="2" stroke-linejoin="round"/>` + l.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--go)" stroke="var(--card)" stroke-width="2"/>`).join('') + '<path id="hair" stroke="var(--ink)"/>';
   const show = p => { $('tip').textContent = `${nice(p[0])}: ${kg(p[1])}`; };
   show(l.at(-1));
   svg.onpointermove = e => {
@@ -256,7 +259,7 @@ const ACT = {
   timer(b) { startTimer(+b.dataset.n); },
   async install() { await installPrompt?.prompt(); installPrompt = null; $('installbtn').hidden = true; },
   async backup() {
-    const file = new File([toBackup(S)], `chop-well-backup-${today}.json`, { type: 'application/json' });
+    const file = new File([toBackup(S)], `healthplus-backup-${today}.json`, { type: 'application/json' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -310,7 +313,7 @@ $('backupfile').addEventListener('change', async e => {
   try {
     const data = fromBackup(await file.text());
     toast('Backup restored.', change(s => Object.assign(s, data)));
-  } catch { toast('That file is not a Chop Well backup.'); }
+  } catch { toast('That file is not a HealthPlus backup.'); }
 });
 
 // ---------- app lifecycle ----------

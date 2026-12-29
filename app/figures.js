@@ -66,16 +66,16 @@ export function figure(key) {
   const ball = (j, r, fill, dx = 0, dy = 0) => `<circle cx="${A[j][0] + dx}" cy="${A[j][1] + dy}" r="${r}" fill="${fill}" stroke="none">${move('cx', A[j][0] + dx, B[j][0] + dx)}${move('cy', A[j][1] + dy, B[j][1] + dy)}</circle>`;
   const bell = j => {
     const at = (p, d) => `${p[j][0] - 13} ${p[j][1] + d} ${p[j][0] + 13} ${p[j][1] + d}`;
-    const end = s => `<ellipse cx="${A[j][0] + s}" cy="${A[j][1]}" rx="5" ry="10" fill="#2a1208" stroke="none">${move('cx', A[j][0] + s, B[j][0] + s)}${move('cy', A[j][1], B[j][1])}</ellipse>`;
-    return `<polyline points="${at(A, 0)}" stroke="#2a1208" stroke-width="5">${move('points', at(A, 0), at(B, 0))}</polyline>${end(-13)}${end(13)}`;
+    const end = s => `<ellipse cx="${A[j][0] + s}" cy="${A[j][1]}" rx="5" ry="10" fill="#17251d" stroke="none">${move('cx', A[j][0] + s, B[j][0] + s)}${move('cy', A[j][1], B[j][1])}</ellipse>`;
+    return `<polyline points="${at(A, 0)}" stroke="#17251d" stroke-width="5">${move('points', at(A, 0), at(B, 0))}</polyline>${end(-13)}${end(13)}`;
   };
-  const SKIN = '#7a4526', FAR = '#5f3219', TOP = '#b92d1a', LEG = '#3a5a2a', FARLEG = '#2c4620', SHOE = '#fffaf0';
+  const SKIN = '#8a5230', FAR = '#6b3d22', TOP = '#166534', LEG = '#22302a', FARLEG = '#17211c', SHOE = '#fffaf0';
   const farSkin = m.front ? SKIN : FAR, farLeg = m.front ? LEG : FARLEG;
   return `<svg class="fig" viewBox="${m.step ? '-19 -24 358 224' : '0 0 320 200'}" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect x="-20" y="-30" width="360" height="230" fill="#f7c52b"/><circle cx="160" cy="112" r="88" fill="#ffdc6b"/><rect x="-20" y="180" width="360" height="20" fill="#c4562a"/>
-${m.wall ? '<rect x="246" width="74" height="180" fill="#8a4a2e"/><rect x="246" width="6" height="180" fill="#54291a"/>' : ''}
-${m.step ? '<rect x="152" y="154" width="84" height="26" rx="3" fill="#8a4a2e"/><rect x="152" y="154" width="84" height="7" rx="3" fill="#54291a"/>' : ''}
-${m.mat ? '<rect x="40" y="178" width="222" height="6" rx="3" fill="#2f7a35"/>' : ''}
+<rect x="-20" y="-30" width="360" height="230" fill="#dcf1e3"/><circle cx="160" cy="112" r="88" fill="#c3e6cf"/><rect x="-20" y="180" width="360" height="20" fill="#8cc9a3"/>
+${m.wall ? '<rect x="246" width="74" height="180" fill="#5f9c78"/><rect x="246" width="6" height="180" fill="#3f7a58"/>' : ''}
+${m.step ? '<rect x="152" y="154" width="84" height="26" rx="3" fill="#5f9c78"/><rect x="152" y="154" width="84" height="7" rx="3" fill="#3f7a58"/>' : ''}
+${m.mat ? '<rect x="40" y="178" width="222" height="6" rx="3" fill="#f4a340"/>' : ''}
 ${limb(['neck', 'elbow2', 'hand2'], farSkin, 11)}${m.weight ? bell('hand2') : ''}
 ${limb(['hip', 'knee2', 'foot2'], farLeg, 15)}${limb(['foot2', 'toe2'], SHOE, 9)}
 ${limb(['neck', 'head'], SKIN, 10)}
