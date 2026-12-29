@@ -5,6 +5,8 @@ import { iso, parse, gap, logs, targets, trend, checkProfile } from './targets.j
 import { load, persist, onOtherWindow, toBackup, fromBackup, clean, empty } from './store.js';
 import { due, sorted, at, isTime, toCalendar } from './reminders.js';
 import * as cloud from './cloud.js';
+import * as phone from './phone.js';
+import { ANDROID_APP } from './config.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -198,13 +200,19 @@ function renderAlerts() {
   const now = new Date(), list = sorted(S.reminders), next = list.find(r => r.on && r.days.includes(now.getDay()) && at(r.time, now) > now && !isDone(r.id));
   $('alead').textContent = !S.alarms ? 'Turn alarms on to be reminded about meals, water, workouts and weigh-ins.' : next ? `Next: ${next.label}, ${at(next.time, now).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })}.` : 'Nothing else today.';
   $('alarms').setAttribute('aria-checked', S.alarms);
-  $('anote').textContent = !S.alarms ? '' : allowed() ? '' : !('Notification' in window) ? 'On iPhone, install the app to get notifications. Until then, alarms ring only while it is open.' : Notification.permission === 'denied' ? 'Notifications are blocked in your browser settings, so alarms ring only while the app is open.' : 'Tap Test the alarm to allow notifications on this device.';
+  const ready = phone.state.notifications && phone.state.exact && phone.state.fullScreen;
+  $('anote').textContent = !S.alarms ? '' : phone.inApp ? (ready ? '' : !phone.state.notifications ? 'Allow notifications so your alarms can ring.' : !phone.state.exact ? 'Allow alarms and reminders so they ring on time.' : 'Allow full-screen alarms so they show on the lock screen.')
+    : allowed() ? '' : !('Notification' in window) ? 'On iPhone, install the app to get notifications. Until then, alarms ring only while it is open.' : Notification.permission === 'denied' ? 'Notifications are blocked in your browser settings, so alarms ring only while the app is open.' : 'Tap Test the alarm to allow notifications on this device.';
+  $('allow').hidden = !(phone.inApp && S.alarms && !ready);
   $('alist').innerHTML = list.map(r => {
     const todayOn = r.on && r.days.includes(now.getDay()), done = isDone(r.id), state = !todayOn ? '' : done ? 'Done' : at(r.time, now) > now ? r === next ? 'Next' : 'Later' : 'Missed';
     return `<li class="card${r.on ? '' : ' off'}"><input type="time" value="${r.time}" data-time="${r.id}" aria-label="Time for ${esc(r.label)}"><div><b>${esc(r.label)}</b><small>${daysText(r.days)}${state ? ` · <em class="${state.toLowerCase()}">${state}</em>` : ''}</small></div>${r.id.startsWith('my-') ? `<button class="sm" data-act="unremind" data-id="${r.id}" aria-label="Delete ${esc(r.label)}">Delete</button>` : ''}<button class="switch" role="switch" id="on-${r.id}" data-act="remind" data-id="${r.id}" aria-checked="${r.on}" aria-label="${esc(r.label)}"><i></i></button></li>`;
   }).join('');
   if (!$('a-days').childElementCount) $('a-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" value="${i}" checked><span>${DAY3[i]}</span></label>`).join('');
-  $('closednote').textContent = cloud.canPush() ? 'You are signed in, so alarms also reach this device when the app is closed.' : 'Browsers pause a closed app. Add your reminders to your phone’s calendar and it will ring for you.';
+  $('closedhead').textContent = phone.inApp ? 'Real alarms' : 'When the app is closed';
+  $('calbtn').hidden = phone.inApp;
+  $('closednote').textContent = phone.inApp ? 'HealthPlus rings like your clock, with your phone’s alarm sound, even when it is closed or your phone is locked. Change a time above and the alarm moves with it.' : cloud.canPush() ? 'You are signed in, so notifications also reach this device when the app is closed. For a real alarm, ' + (ANDROID_APP ? 'use the Android app or your calendar.' : 'add your reminders to your calendar.') : 'Browsers pause a closed app. For a real alarm, ' + (ANDROID_APP ? 'use the Android app or ' : '') + 'add your reminders to your phone’s calendar.';
+  $('testbtn').textContent = phone.inApp ? 'Test in 10 seconds' : 'Test the alarm';
 }
 
 let ringing = null, bell;
@@ -242,7 +250,7 @@ function checkAlarms() {
   const now = new Date();
   let since = now - 1;
   try { since = +localStorage.getItem(CHECKED) || since; localStorage.setItem(CHECKED, +now); } catch {} // shared by open tabs, so only one of them rings
-  if (!S.alarms) return;
+  if (!S.alarms || phone.inApp) return; // the Android app rings by itself
   for (const r of due(S.reminders, S.days[today], since, now)) {
     if (isDone(r.id)) continue;
     if (document.hidden) notify(r);
@@ -250,6 +258,28 @@ function checkAlarms() {
   }
   if (!ringing && later.length) ring(later.shift());
 }
+// Keeps the Android app's alarms the same as the reminders here.
+function tellPhone() {
+  if (!phone.inApp) return;
+  const x = S.days[today] || {};
+  phone.setAlarms({
+    on: S.alarms,
+    list: Object.entries(S.reminders).filter(([, r]) => r.on && r.days.length).map(([id, r]) => ({ id, label: r.label, time: r.time, days: r.days,
+      texts: DAYS.map((d, i) => isMeal(id) ? (i === new Date().getDay() && x.swap?.[id]) || SLOTS.find(s => s.id === id).dish(d) : id === 'workout' ? WORKOUTS[d]?.[0] || 'Time to train' : id === 'weigh' ? 'Same time, similar conditions' : id === 'water' ? 'Keep your glass close' : 'Your reminder') })),
+    today: { date: today, done: Object.keys(S.reminders).filter(id => isDone(id) || x.ack?.[id]), snooze: x.snooze || {} },
+  });
+}
+function heardFromPhone(m) {
+  if (m.answers?.length) {
+    let upTo;
+    change(s => { upTo = phone.takeAnswers(s, m.answers, isMeal); });
+    phone.send({ type: 'taken', upTo });
+  }
+  if (m.open === 'workout') location.hash = 'workout';
+  if (m.open === 'weigh') location.hash = 'progress';
+  if (view() === 'alerts') renderAlerts();
+}
+
 // Another device, or a tick on this one, may have answered the alarm.
 function settleAlarm() {
   const x = S.days[today] || {};
@@ -345,6 +375,7 @@ function render() {
   document.querySelector('nav').style.setProperty('--i', Math.max(0, ['today', 'menu', 'workout', 'progress'].indexOf(v)) + (['foods', 'kitchen', 'alerts', 'more'].includes(v) ? 4 : 0));
   renderFaces();
   settleAlarm();
+  tellPhone();
 }
 
 // ---------- saving ----------
@@ -425,6 +456,7 @@ function startTimer(seconds) {
 // ---------- buttons ----------
 let installPrompt;
 async function saveFile(file, message) {
+  if (phone.inApp) return phone.send({ type: 'file', name: file.name, mime: file.type, text: await file.text() });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -451,9 +483,16 @@ const ACT = {
     try { audio ??= new AudioContext(); audio.resume(); localStorage.setItem(CHECKED, Date.now()); } catch {}
     if (on && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
     change(s => { s.alarms = on; });
+    if (on && phone.inApp) phone.send({ type: 'permissions' });
     if (on) cloud.startPush().catch(e => console.warn('push', e));
   },
+  allow() { phone.send({ type: 'permissions' }); },
   async testalarm() {
+    if (phone.inApp) {
+      phone.send({ type: 'permissions' });
+      phone.send({ type: 'test' });
+      return toast('Lock your phone now. The alarm rings in 10 seconds.');
+    }
     try { audio ??= new AudioContext(); audio.resume(); } catch {}
     if ('Notification' in window && Notification.permission === 'default') { await Notification.requestPermission(); render(); cloud.startPush().catch(() => {}); }
     const r = { id: 'test', test: true, label: 'Test alarm' };
@@ -617,6 +656,9 @@ onOtherWindow(() => { S = load(); render(); });
 new ResizeObserver(() => { if (view() === 'progress') drawChart(logs(S.weights), targets(S.profile, S.weights)); }).observe($('chart'));
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('installbtn').hidden = false; });
 addEventListener('appinstalled', () => { $('installbtn').hidden = true; });
+const offerApp = !!ANDROID_APP && !phone.inApp && /Android/.test(navigator.userAgent);
+$('getapp').hidden = !offerApp;
+if (offerApp) $('applink').href = ANDROID_APP;
 $('ioshint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || !!navigator.standalone;
 navigator.storage?.persist?.(); // ask the browser not to clear the plan when space runs low
 navigator.serviceWorker?.register('sw.js').catch(() => {});
@@ -625,6 +667,7 @@ $('credits').innerHTML = Object.values(PHOTOS).map(p => p.ai || p.supplied ? `<l
 setInterval(checkAlarms, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAlarms(); });
 checkAlarms();
+phone.listen(heardFromPhone);
 
 // A tapped notification says which reminder it was, by message if the app is open or in the address if not.
 const fromNotice = d => {

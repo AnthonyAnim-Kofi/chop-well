@@ -6,3 +6,6 @@ export const CLOUD = {
   push: 'BIuaI7Qulry8qnRljtC8HTWGe9wsSNj7LFgcZGQBf-J4vXdajxzMrggkFIn303pYSt-11_D7I6XY9jaN9O3gzIs', // for alarms that arrive while the app is closed
   email: false, // true once Supabase can email everyone: turns Forgot password back on
 };
+
+// Where the Android app can be downloaded. Leave empty to hide the button.
+export const ANDROID_APP = '';
