@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, photoFor, nextMeal } from './app/data.js';
+import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOODS, GROUPS, photoFor, nextMeal } from './app/data.js';
 import { PHOTOS } from './app/photos.js';
 globalThis.matchMedia = () => ({ matches: false });
 const { figure } = await import('./app/figures.js');
@@ -27,4 +27,10 @@ test('featured meal follows the clock', () => {
   assert.deepEqual(nextMeal({}, 12), { id: 'lunch', late: false });
   assert.deepEqual(nextMeal({ bedtime: true }, 23), { id: 'breakfast', late: true });
   assert.equal(nextMeal(Object.fromEntries(SLOTS.map(s => [s.id, true])), 12), undefined);
+});
+test('nutrition library entries are complete', () => {
+  for (const [name, g, kcal, protein, pic] of FOODS) {
+    assert.ok(GROUPS.includes(g) && PHOTOS[pic], name);
+    assert.ok(protein * 4 <= kcal, name); // protein alone cannot exceed the calories
+  }
 });

@@ -36,4 +36,7 @@ test('backup round trip, and bad data dropped', () => {
   assert.deepEqual(s.days['2026-01-01'].eaten, { lunch: true });
   assert.deepEqual(fromBackup(toBackup(s)), s);
   assert.throws(() => fromBackup('{}'));
+  const old = clean({ days: { '2026-01-01': { eaten: {}, water: 99 } }, name: '  Ama ' });
+  assert.equal(old.days['2026-01-01'].water, 20);
+  assert.equal(old.name, 'Ama');
 });

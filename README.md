@@ -4,7 +4,7 @@ A healthy weight-gain planner built around Ghanaian meals. It installs on phones
 
 ## Use it on this PC
 1. Double-click `Start HealthPlus.cmd`. The app opens in your browser.
-2. In Chrome or Edge, press **Install app** at the bottom of the page.
+2. In Chrome or Edge, press **Install app** at the **Profile and settings** screen.
 3. Once installed, it opens from the Start menu, even with the black window closed.
 
 ## Put it on a phone
@@ -13,10 +13,10 @@ Phones only install apps from a secure (https) address, so the `app` folder has 
 - **iPhone:** open it in Safari, tap Share, then Add to Home Screen.
 
 ## Your data
-Everything stays on the device. Devices do not sync. Use **Save a backup** and **Restore a backup** at the bottom of the page to move your plan. Clearing the browser's site data erases it.
+Everything stays on the device. Devices do not sync. Use **Save a backup** and **Restore a backup** at the **Profile and settings** screen to move your plan. Clearing the browser's site data erases it.
 
 ## Change things
-- Meals, workouts and kitchen list: `app/data.js`
+- Meals, workouts, kitchen list and nutrition library: `app/data.js`
 - Food photos: `app/photos`, with credits in `app/photos.js` (keep the credits, the licences require them)
 - Hero and shake pictures (made with ChatGPT): `app/img`
 - Colours and type: the first line of `app/styles.css`

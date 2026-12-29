@@ -4,7 +4,7 @@ const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isDate = k => /^\d{4}-\d\d-\d\d$/.test(k);
 const flags = o => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, v]) => v === true));
 
-const empty = () => ({ profile: null, days: {}, weights: {}, shop: {} });
+const empty = () => ({ profile: null, days: {}, weights: {}, shop: {}, name: '', seen: false });
 
 // Keep only what the app understands, so a damaged or edited backup cannot break it.
 export function clean(raw) {
@@ -20,10 +20,13 @@ export function clean(raw) {
       eaten: flags(d.eaten),
       swap: Object.fromEntries(Object.entries(isObj(d.swap) ? d.swap : {}).filter(([, v]) => typeof v === 'string')),
       sets: Object.fromEntries(Object.entries(isObj(d.sets) ? d.sets : {}).map(([w, o]) => [w, flags(o)])),
+      water: Number.isInteger(d.water) ? Math.max(0, Math.min(20, d.water)) : 0,
     };
   }
   for (const [k, w] of Object.entries(isObj(raw.weights) ? raw.weights : {})) if (isDate(k) && Number.isFinite(w) && w > 0) s.weights[k] = w;
   s.shop = flags(raw.shop);
+  if (typeof raw.name === 'string') s.name = raw.name.trim().slice(0, 40);
+  s.seen = raw.seen === true;
   return s;
 }
 
