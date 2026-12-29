@@ -61,7 +61,10 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: false
-          script: node android/emulator-test.mjs app-debug.apk
+          script: node android/ring-check.mjs app-debug.apk
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: emulator-${{ matrix.api }}, path: emulator-shots, if-no-files-found: ignore }
+        with:
+          name: emulator-${{ matrix.api }}
+          path: emulator-shots
+          if-no-files-found: ignore
