@@ -26,7 +26,7 @@ Without an account, everything stays on the device and devices do not sync. Use 
 - Run the checks: `node --test`
 
 ## Reminders
-Alarms ring while the app is open or in the background. With the app closed, a browser cannot ring by itself: use **Add to my calendar**, or set up accounts with push alarms below.
+Alarms ring full screen while the app is open. With the app closed, signed-in people get a notification that sounds and vibrates again and again for about a minute until it is answered. A website cannot sound the phone's own clock alarm; **Add to my calendar** is the alternative.
 
 ## Accounts and syncing
 Accounts run on the Supabase project "HealthPlus". The app's settings for it are in `app/config.js` and are safe to be public.
