@@ -11,15 +11,22 @@ export const enabled = !!(CLOUD.url && CLOUD.key);
 let db, user = null, hooks, channel, timer, running = null, again = false;
 export const me = () => user;
 
-// hooks: read() gives this device's plan, write(plan) replaces it, blank() is an empty plan, status(text), changed(event)
-export async function start(h) {
-  hooks = h;
+// Fetches the account code once, and again on the next try if the connection failed.
+let opening;
+const client = () => opening ??= (async () => {
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/supabase.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
   db = window.supabase.createClient(CLOUD.url, CLOUD.key, { auth: { flowType: 'pkce', storageKey: 'healthplus-auth' } });
   // Supabase asks that other calls are not made inside this callback, so hand over to the next tick.
   db.auth.onAuthStateChange((event, session) => setTimeout(() => signedIn(event, session?.user || null)));
+  return db;
+})().catch(e => { opening = null; throw e; });
+
+// hooks: read() gives this device's plan, write(plan) replaces it, blank() is an empty plan, status(text), changed(event)
+export async function start(h) {
+  hooks = h;
   addEventListener('online', () => sync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  await client();
 }
 
 function signedIn(event, next) {
@@ -86,10 +93,10 @@ async function once() {
 
 const back = () => location.origin + location.pathname;
 const check = ({ data, error }) => { if (error) throw error; return data; };
-export const signIn = async (email, password) => check(await db.auth.signInWithPassword({ email, password }));
-export const signUp = async (email, password) => check(await db.auth.signUp({ email, password, options: { emailRedirectTo: back() } }));
-export const forgot = async email => check(await db.auth.resetPasswordForEmail(email, { redirectTo: back() }));
-export const newPassword = async password => check(await db.auth.updateUser({ password }));
+export const signIn = async (email, password) => check(await (await client()).auth.signInWithPassword({ email, password }));
+export const signUp = async (email, password) => check(await (await client()).auth.signUp({ email, password, options: { emailRedirectTo: back() } }));
+export const forgot = async email => check(await (await client()).auth.resetPasswordForEmail(email, { redirectTo: back() }));
+export const newPassword = async password => check(await (await client()).auth.updateUser({ password }));
 
 export async function signOut() {
   clearTimeout(timer);

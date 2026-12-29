@@ -208,24 +208,33 @@ function renderAlerts() {
 }
 
 let ringing = null, bell;
-const REPEAT = 4000;
+const tagOf = id => `${today}-${id}`;
+const worker = async message => (await navigator.serviceWorker?.getRegistration())?.active?.postMessage(message);
 function ring(r) {
+  if (ringing === r.id) return;
   ringing = r.id;
+  $('atime').textContent = new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
   $('al').textContent = r.label;
   $('as').textContent = r.test ? 'This is how an alarm looks and sounds' : detail(r);
+  $('apic').innerHTML = isMeal(r.id) ? photo(detail(r)) : '<svg class="mark" aria-hidden="true"><use href="#mark"/></svg>';
   $('adone').textContent = r.test ? 'Got it' : isMeal(r.id) ? 'I ate this' : r.id === 'water' ? 'Add a glass' : ['workout', 'weigh'].includes(r.id) ? 'Open' : 'Done';
-  $('alarm').hidden = false;
+  if (!$('alarm').open) $('alarm').showModal();
   clearInterval(bell);
-  let left = 8;
-  const f = () => { if (!left--) return clearInterval(bell); ding(); setTimeout(() => ringing && ding(), 300); };
+  let left = 30; // about a minute
+  const f = () => { if (!left--) return clearInterval(bell); chime(); };
   f();
-  bell = setInterval(f, REPEAT);
+  bell = setInterval(f, 2000);
 }
-function hush() { clearInterval(bell); ringing = null; $('alarm').hidden = true; }
+function hush() {
+  clearInterval(bell);
+  navigator.vibrate?.(0);
+  if (ringing) worker({ stop: ringing === 'test' ? 'test' : tagOf(ringing) });
+  ringing = null;
+  if ($('alarm').open) $('alarm').close();
+}
+// The service worker shows it, so it can keep ringing if this page is paused.
 async function notify(r) {
-  if (!allowed()) return;
-  const reg = await navigator.serviceWorker?.getRegistration();
-  reg?.showNotification(r.label, { body: r.test ? 'Notifications are working.' : detail(r), tag: `${today}-${r.id}`, renotify: true, icon: 'icons/icon-192.png', data: { id: r.id }, actions: r.test ? [] : [{ action: 'done', title: isMeal(r.id) ? 'I ate this' : 'Done' }, { action: 'snooze', title: 'In 10 min' }] });
+  if (allowed()) worker({ alarm: { id: r.id, label: r.label, body: r.test ? 'Notifications are working.' : detail(r), tag: r.test ? 'test' : tagOf(r.id) } });
 }
 const later = [];
 const CHECKED = 'healthplus-checked';
@@ -237,7 +246,7 @@ function checkAlarms() {
   for (const r of due(S.reminders, S.days[today], since, now)) {
     if (isDone(r.id)) continue;
     if (document.hidden) notify(r);
-    later.push(r);
+    if (r.id !== ringing && !later.some(l => l.id === r.id)) later.push(r);
   }
   if (!ringing && later.length) ring(later.shift());
 }
@@ -249,6 +258,7 @@ function settleAlarm() {
 const changeToday = f => change(s => { f(s.days[today] = { eaten: {}, swap: {}, sets: {}, ...s.days[today] }); });
 function answer(id, how) {
   if (!id || id === 'test') return hush();
+  worker({ stop: tagOf(id) });
   if (how === 'snooze') changeToday(x => { x.snooze = { ...x.snooze, [id]: Date.now() + 600000 }; });
   else changeToday(x => {
     x.ack = { ...x.ack, [id]: true };
@@ -280,6 +290,25 @@ const AUTH = {
   new: ['Choose a new password', 'Use at least 8 characters.', 'Save password', []],
 };
 let authMode = 'in';
+
+// ---------- first visit: account or guest, then name and details ----------
+let onboarding = false;
+const isNew = () => !S.seen && !S.profile && !Object.keys(S.days).length && !Object.keys(S.weights).length;
+function setOnboarding(on) { onboarding = on; document.body.classList.toggle('onboard', on); }
+function welcome() {
+  setOnboarding(true);
+  if (!document.querySelector('dialog[open]')) $('welcome').showModal();
+}
+function details() { ACT.setup(); }
+async function afterSignIn() {
+  await new Promise(r => setTimeout(r, 60)); // the account code reports the sign-in just after it happens
+  await cloud.sync();
+  for (const id of ['auth', 'welcome']) if ($(id).open) $(id).close();
+  if (!S.profile && !$('setup').open) return details();
+  if (onboarding) finish();
+  toast('You are signed in.');
+}
+function finish() { setOnboarding(false); if (!S.seen) change(s => { s.seen = true; }); }
 function showAuth(mode) {
   authMode = mode;
   const [title, sub, go, links] = AUTH[mode];
@@ -364,6 +393,20 @@ function ding() {
   o.connect(g).connect(audio.destination);
   o.start(t); o.stop(t + .7);
 }
+function chime() {
+  navigator.vibrate?.([500, 150, 500]);
+  if (!audio) return;
+  audio.resume();
+  [880, 1175, 880, 1175].forEach((pitch, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .22;
+    o.type = 'triangle'; o.frequency.value = pitch;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + .21);
+  });
+}
+// Browsers allow sound only after a tap, so get ready on the first one.
+addEventListener('pointerdown', () => { try { audio ??= new AudioContext(); audio.resume(); } catch {} });
 function startTimer(seconds) {
   clearInterval(ticking);
   $('rest').hidden = !seconds;
@@ -403,7 +446,6 @@ const ACT = {
     next?.closest('li').scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
     next?.focus({ preventScroll: true });
   },
-  begin() { $('welcome').close(); ACT.setup(); },
   async alarms() {
     const on = !S.alarms;
     try { audio ??= new AudioContext(); audio.resume(); localStorage.setItem(CHECKED, Date.now()); } catch {}
@@ -430,7 +472,7 @@ const ACT = {
   auth(b) { showAuth(b.dataset.id); },
   closeauth() { $('auth').close(); },
   async signout() {
-    try { await cloud.signOut(); toast('Signed out. Your plan is safe in your account.'); } catch { toast('Your latest changes have not synced yet. Connect to the internet, then sign out.'); }
+    try { await cloud.signOut(); toast('Signed out. Your plan is safe in your account.'); welcome(); } catch { toast('Your latest changes have not synced yet. Connect to the internet, then sign out.'); }
   },
   askerase() { $('erase').showModal(); },
   keep() { $('erase').close(); },
@@ -438,7 +480,7 @@ const ACT = {
     $('erase').close();
     try { await cloud.deleteAccount(); toast('Your account has been deleted.'); } catch { toast('Your account could not be deleted. Check your connection and try again.'); }
   },
-  look() { $('welcome').close(); },
+  guest() { $('welcome').close(); details(); },
   eat(b) {
     changeDay(x => flip(x.eaten, b.dataset.id));
     if (record().eaten[b.dataset.id]) {
@@ -466,6 +508,9 @@ const ACT = {
     $('setupform').reset();
     $('s-name').value = S.name;
     if (p) { $('s-kg').value = t.w; $('s-cm').value = p.cm; $('s-age').value = p.age; $('s-sex').value = p.sex; $('s-act').value = String(p.act); }
+    $('s-sub').textContent = 'This sets your daily goals. ' + (cloud.me() ? 'It is saved to your account.' : 'It stays on this device.');
+    $('s-go').textContent = onboarding ? 'Save and continue' : 'Save targets';
+    $('s-no').textContent = onboarding ? 'Skip for now' : 'Cancel';
     showError('s-err', '');
     $('setup').showModal();
   },
@@ -554,13 +599,16 @@ $('authform').addEventListener('submit', async e => {
     if (authMode === 'up' && !(await cloud.signUp(email, password)).session) { showAuth('in'); $('asub').textContent = 'Check your email and open the link we sent, then sign in here.'; return; }
     if (authMode === 'lost') { await cloud.forgot(email); showAuth('in'); $('asub').textContent = 'If that email has an account, a reset link is on its way.'; return; }
     if (authMode === 'new') await cloud.newPassword(password);
-    $('auth').close();
-    toast(authMode === 'new' ? 'Password saved.' : 'You are signed in.');
+    if (authMode === 'new') { $('auth').close(); return toast('Password saved.'); }
+    $('u-go').textContent = 'Getting your plan…';
+    await afterSignIn();
   } catch (err) { showError('u-err', reason(err)); $('u-go').disabled = false; }
 });
 
 // ---------- app lifecycle ----------
-$('welcome').addEventListener('close', () => change(s => { s.seen = true; }));
+$('setup').addEventListener('close', () => { if (onboarding) finish(); });
+$('auth').addEventListener('close', () => { if (onboarding && !cloud.me()) welcome(); });
+$('alarm').addEventListener('cancel', e => { e.preventDefault(); answer(ringing, 'off'); });
 addEventListener('hashchange', () => { off = 0; plan = null; menuDay = null; menuMode = 'day'; render(); scrollTo(0, 0); });
 function newDay() { const n = iso(new Date()); if (n !== today) { today = n; off = 0; render(); } }
 setInterval(newDay, 30000);
@@ -579,7 +627,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 checkAlarms();
 
 // A tapped notification says which reminder it was, by message if the app is open or in the address if not.
-const fromNotice = d => { if (d?.id && Object.hasOwn(S.reminders, d.id)) answer(d.id, d.how); };
+const fromNotice = d => {
+  if (!d?.id || !Object.hasOwn(S.reminders, d.id)) return;
+  if (d.how === 'done' || d.how === 'snooze') answer(d.id, d.how);
+  else if (!isDone(d.id) && !S.days[today]?.ack?.[d.id]) ring({ id: d.id, ...S.reminders[d.id] });
+};
 navigator.serviceWorker?.addEventListener('message', e => fromNotice(e.data));
 const asked = new URLSearchParams(location.search);
 if (asked.has('reminder')) { fromNotice({ id: asked.get('reminder'), how: asked.get('how') }); history.replaceState(null, '', location.pathname + location.hash); }
@@ -592,15 +644,16 @@ if (cloud.enabled) cloud.start({
   status(text) { syncText = text; if ($('syncnote')) $('syncnote').textContent = text; },
   changed(event) {
     if (event === 'PASSWORD_RECOVERY') showAuth('new');
-    if (cloud.me()) { if ($('welcome').open) $('welcome').close(); if (S.alarms) cloud.startPush().catch(() => {}); }
+    if (cloud.me()) { if (onboarding && !$('auth').open && !$('setup').open) afterSignIn(); if (S.alarms) cloud.startPush().catch(() => {}); }
     render();
   },
 }).catch(() => {}); // offline before the account code was saved
 
-// First visit: splash, then the welcome screen
-if (document.documentElement.classList.contains('back')) $('splash').remove();
+// First visit: splash, then the choice of account or guest
+const begin = () => { if (isNew() && !cloud.me()) welcome(); };
+if (document.documentElement.classList.contains('back')) { $('splash').remove(); begin(); }
 else {
-  const go = () => { if (!$('splash')) return; $('splash').classList.add('gone'); setTimeout(() => $('splash')?.remove(), 500); if (!document.querySelector('dialog[open]') && !cloud.me()) $('welcome').showModal(); };
+  const go = () => { if (!$('splash')) return; $('splash').classList.add('gone'); setTimeout(() => $('splash')?.remove(), 500); begin(); };
   $('splash').onclick = go;
   setTimeout(go, calm() ? 1200 : 2600);
 }
