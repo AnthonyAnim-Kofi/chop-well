@@ -274,8 +274,8 @@ function renderAccount() {
   $('where').textContent = u ? 'Your plan is saved to your account and on this device.' : 'Your plan is kept on this device only. Save a backup to move it to another one.';
 }
 const AUTH = {
-  in: ['Welcome back!', 'Sign in to continue your journey.', 'Sign in', [['up', 'Create an account'], ['lost', 'Forgot password?']]],
-  up: ['Create account', 'Your measurements, meals, reminders and photo are stored online so your devices can share them. You can delete them at any time.', 'Create account', [['in', 'I already have an account']]],
+  in: ['Welcome back!', 'Sign in to continue your journey.', 'Sign in', [['up', 'Create an account'], ...(cloud.canEmail ? [['lost', 'Forgot password?']] : [])]],
+  up: ['Create account', 'Your measurements, meals, reminders and photo are stored online so your devices can share them. You can delete them at any time.' + (cloud.canEmail ? '' : ' Keep your password safe: it cannot be reset by email.'), 'Create account', [['in', 'I already have an account']]],
   lost: ['Reset your password', 'We will email you a link. Open it on this device.', 'Send the link', [['in', 'Back to sign in']]],
   new: ['Choose a new password', 'Use at least 8 characters.', 'Save password', []],
 };

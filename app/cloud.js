@@ -5,6 +5,7 @@ import { merge, same } from './merge.js';
 const META = 'healthplus-sync';
 const meta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch { return {}; } };
 const setMeta = m => { try { m ? localStorage.setItem(META, JSON.stringify(m)) : localStorage.removeItem(META); } catch {} };
+export const canEmail = !!CLOUD.email;
 export const enabled = !!(CLOUD.url && CLOUD.key);
 
 let db, user = null, hooks, channel, timer, running = null, again = false;

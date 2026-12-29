@@ -33,7 +33,7 @@ Accounts run on the Supabase project "HealthPlus". The app's settings for it are
 - Database and privacy rules: `supabase/schema.sql`
 - Alarms while the app is closed: `supabase/functions/remind`, called every minute by `supabase/schedule.sql`. It makes its own keys on the first run and keeps them in the `server_settings` table. If you move to a new project, copy `publicKey` from there into `app/config.js`.
 - In the Supabase dashboard, under Authentication, URL Configuration, the Site URL must be the app's web address.
-- Supabase's built-in email only reaches members of your Supabase team. Add an email service under Authentication, Emails, SMTP Settings so confirmation and password emails reach everyone.
+- **Email confirmation is off**, so people are signed in as soon as they create an account and forgotten passwords cannot be reset by email. Before many people rely on the app, add an email service under Authentication, Emails, SMTP Settings, turn on Confirm email under Sign In / Providers, and set `email: true` in `app/config.js`. Supabase's built-in email only reaches members of your Supabase team.
 
 ## Publish an update
 The live site is the `gh-pages` branch, a copy of the `app` folder. After committing to `main`:
