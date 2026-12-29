@@ -6,7 +6,7 @@ const PKG = 'app.healthplus.planner', OUT = 'emulator-shots', sleep = ms => new 
 mkdirSync(OUT, { recursive: true });
 const adb = (...a) => { const r = spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 }); return (r.stdout || '') + (r.stderr || ''); };
 const sh = c => adb('shell', c);
-const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+const shot = n => { try { writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch { console.log('  no screenshot for', n, '- emulator:', adb('get-state').trim()); } };
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); if (!ok) fails++; };
 const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await f(); if (v) return v; await sleep(400); } return false; };
