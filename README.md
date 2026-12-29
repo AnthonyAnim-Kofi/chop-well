@@ -28,14 +28,12 @@ Without an account, everything stays on the device and devices do not sync. Use 
 ## Reminders
 Alarms ring while the app is open or in the background. With the app closed, a browser cannot ring by itself: use **Add to my calendar**, or set up accounts with push alarms below.
 
-## Turn on accounts and syncing
-Accounts use a Supabase project that you own. Until it is set up, the sign-in screens stay hidden.
-1. Create a project at supabase.com, then run `supabase/schema.sql` in its SQL editor.
-2. Under Authentication, URL Configuration, set the Site URL to the app's web address.
-3. Put the Project URL and the publishable (anon) key in `app/config.js`. Never use the secret or service_role key there.
-4. For alarms when the app is closed: make a key pair with `npx web-push generate-vapid-keys`, put the public key in `app/config.js`, set the secrets listed in `supabase/functions/remind/index.ts`, deploy with `npx supabase functions deploy remind --no-verify-jwt`, and run `supabase/schedule.sql`.
-
-Supabase's built-in email sender is limited to a few messages an hour, so add your own email service before inviting many people.
+## Accounts and syncing
+Accounts run on the Supabase project "HealthPlus". The app's settings for it are in `app/config.js` and are safe to be public.
+- Database and privacy rules: `supabase/schema.sql`
+- Alarms while the app is closed: `supabase/functions/remind`, called every minute by `supabase/schedule.sql`. It makes its own keys on the first run and keeps them in the `server_settings` table. If you move to a new project, copy `publicKey` from there into `app/config.js`.
+- In the Supabase dashboard, under Authentication, URL Configuration, the Site URL must be the app's web address.
+- Supabase's built-in email only reaches members of your Supabase team. Add an email service under Authentication, Emails, SMTP Settings so confirmation and password emails reach everyone.
 
 ## Publish an update
 The live site is the `gh-pages` branch, a copy of the `app` folder. After committing to `main`:

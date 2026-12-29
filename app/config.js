@@ -1,7 +1,7 @@
 // Fill these in to turn on accounts and syncing. Both values are meant to be public: the database rules
 // in supabase/schema.sql are what keep each person's plan private. Never put a "secret" or "service_role" key here.
 export const CLOUD = {
-  url: '',   // Project URL, like https://abcdefgh.supabase.co
-  key: '',   // Publishable (anon) key
-  push: '',  // Public push key, for alarms that arrive while the app is closed
+  url: 'https://uvizffrrjrxiogrypacb.supabase.co',
+  key: 'sb_publishable_jKZ4EpBMP8S1i3HQjJCa5A_V6K-etS1',
+  push: 'BIuaI7Qulry8qnRljtC8HTWGe9wsSNj7LFgcZGQBf-J4vXdajxzMrggkFIn303pYSt-11_D7I6XY9jaN9O3gzIs', // for alarms that arrive while the app is closed
 };
