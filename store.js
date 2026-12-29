@@ -1,5 +1,5 @@
 // Everything the user records, kept in this browser's storage.
-const KEY = 'chop-well';
+const KEY = 'chop-well'; // the app's first name; changing it would lose saved plans and old backups
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isDate = k => /^\d{4}-\d\d-\d\d$/.test(k);
 const flags = o => Object.fromEntries(Object.entries(isObj(o) ? o : {}).filter(([, v]) => v === true));
@@ -48,6 +48,6 @@ export const onOtherWindow = f => addEventListener('storage', e => { if (e.key =
 export const toBackup = state => JSON.stringify({ app: KEY, version: 1, saved: new Date().toISOString(), data: state }, null, 2);
 export function fromBackup(text) {
   const o = JSON.parse(text);
-  if (o?.app !== KEY || !isObj(o.data)) throw new Error('not a Chop Well backup');
+  if (o?.app !== KEY || !isObj(o.data)) throw new Error('not a HealthPlus backup');
   return clean(o.data);
 }
