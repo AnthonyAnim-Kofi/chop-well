@@ -2,7 +2,9 @@ import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOODS, GROUPS, GLASSES, FOUR_WEEK
 import { PHOTOS } from './photos.js';
 import { figure } from './figures.js';
 import { iso, parse, gap, logs, targets, trend, checkProfile } from './targets.js';
-import { load, persist, onOtherWindow, toBackup, fromBackup } from './store.js';
+import { load, persist, onOtherWindow, toBackup, fromBackup, clean, empty } from './store.js';
+import { due, sorted, at, isTime, toCalendar } from './reminders.js';
+import * as cloud from './cloud.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -176,20 +178,144 @@ function renderFoods() {
   $('nofood').hidden = !!list.length;
 }
 
+// ---------- reminders ----------
+const DAY3 = DAYS.map(d => d.slice(0, 3));
+const isMeal = id => SLOTS.some(s => s.id === id);
+function isDone(id) {
+  const x = S.days[today] || {}, day = DAYS[new Date().getDay()];
+  if (isMeal(id)) return !!x.eaten?.[id];
+  if (id === 'water') return (x.water || 0) >= GLASSES;
+  if (id === 'weigh') return !!S.weights[today];
+  if (id === 'workout') return !!WORKOUTS[day] && Object.values(x.sets?.[day] || {}).filter(Boolean).length >= setsTotal(day);
+  return !!x.ack?.[id];
+}
+const detail = r => isMeal(r.id) ? S.days[today]?.swap?.[r.id] || SLOTS.find(s => s.id === r.id).dish(DAYS[new Date().getDay()]) : r.id === 'workout' ? WORKOUTS[DAYS[new Date().getDay()]]?.[0] || 'Time to train' : r.id === 'weigh' ? 'Same time, similar conditions' : r.id === 'water' ? 'Keep your glass close' : 'Your reminder';
+const daysText = d => d.length === 7 ? 'Every day' : d.length ? d.map(i => DAY3[i]).join(', ') : 'No days chosen';
+const allowed = () => 'Notification' in window && Notification.permission === 'granted';
+
+function renderAlerts() {
+  const now = new Date(), list = sorted(S.reminders), next = list.find(r => r.on && r.days.includes(now.getDay()) && at(r.time, now) > now && !isDone(r.id));
+  $('alead').textContent = !S.alarms ? 'Turn alarms on to be reminded about meals, water, workouts and weigh-ins.' : next ? `Next: ${next.label}, ${at(next.time, now).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })}.` : 'Nothing else today.';
+  $('alarms').setAttribute('aria-checked', S.alarms);
+  $('anote').textContent = !S.alarms ? '' : allowed() ? '' : !('Notification' in window) ? 'On iPhone, install the app to get notifications. Until then, alarms ring only while it is open.' : Notification.permission === 'denied' ? 'Notifications are blocked in your browser settings, so alarms ring only while the app is open.' : 'Tap Test the alarm to allow notifications on this device.';
+  $('alist').innerHTML = list.map(r => {
+    const todayOn = r.on && r.days.includes(now.getDay()), done = isDone(r.id), state = !todayOn ? '' : done ? 'Done' : at(r.time, now) > now ? r === next ? 'Next' : 'Later' : 'Missed';
+    return `<li class="card${r.on ? '' : ' off'}"><input type="time" value="${r.time}" data-time="${r.id}" aria-label="Time for ${esc(r.label)}"><div><b>${esc(r.label)}</b><small>${daysText(r.days)}${state ? ` · <em class="${state.toLowerCase()}">${state}</em>` : ''}</small></div>${r.id.startsWith('my-') ? `<button class="sm" data-act="unremind" data-id="${r.id}" aria-label="Delete ${esc(r.label)}">Delete</button>` : ''}<button class="switch" role="switch" id="on-${r.id}" data-act="remind" data-id="${r.id}" aria-checked="${r.on}" aria-label="${esc(r.label)}"><i></i></button></li>`;
+  }).join('');
+  if (!$('a-days').childElementCount) $('a-days').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" value="${i}" checked><span>${DAY3[i]}</span></label>`).join('');
+  $('closednote').textContent = cloud.canPush() ? 'You are signed in, so alarms also reach this device when the app is closed.' : 'Browsers pause a closed app. Add your reminders to your phone’s calendar and it will ring for you.';
+}
+
+let ringing = null, bell;
+const REPEAT = 4000;
+function ring(r) {
+  ringing = r.id;
+  $('al').textContent = r.label;
+  $('as').textContent = r.test ? 'This is how an alarm looks and sounds' : detail(r);
+  $('adone').textContent = r.test ? 'Got it' : isMeal(r.id) ? 'I ate this' : r.id === 'water' ? 'Add a glass' : ['workout', 'weigh'].includes(r.id) ? 'Open' : 'Done';
+  $('alarm').hidden = false;
+  clearInterval(bell);
+  let left = 8;
+  const f = () => { if (!left--) return clearInterval(bell); ding(); setTimeout(() => ringing && ding(), 300); };
+  f();
+  bell = setInterval(f, REPEAT);
+}
+function hush() { clearInterval(bell); ringing = null; $('alarm').hidden = true; }
+async function notify(r) {
+  if (!allowed()) return;
+  const reg = await navigator.serviceWorker?.getRegistration();
+  reg?.showNotification(r.label, { body: r.test ? 'Notifications are working.' : detail(r), tag: `${today}-${r.id}`, renotify: true, icon: 'icons/icon-192.png', data: { id: r.id }, actions: r.test ? [] : [{ action: 'done', title: isMeal(r.id) ? 'I ate this' : 'Done' }, { action: 'snooze', title: 'In 10 min' }] });
+}
+const later = [];
+const CHECKED = 'healthplus-checked';
+function checkAlarms() {
+  const now = new Date();
+  let since = now - 1;
+  try { since = +localStorage.getItem(CHECKED) || since; localStorage.setItem(CHECKED, +now); } catch {} // shared by open tabs, so only one of them rings
+  if (!S.alarms) return;
+  for (const r of due(S.reminders, S.days[today], since, now)) {
+    if (isDone(r.id)) continue;
+    if (document.hidden) notify(r);
+    later.push(r);
+  }
+  if (!ringing && later.length) ring(later.shift());
+}
+// Another device, or a tick on this one, may have answered the alarm.
+function settleAlarm() {
+  const x = S.days[today] || {};
+  if (ringing && ringing !== 'test' && (isDone(ringing) || x.ack?.[ringing] || x.snooze?.[ringing] > Date.now())) { hush(); if (later.length) ring(later.shift()); }
+}
+const changeToday = f => change(s => { f(s.days[today] = { eaten: {}, swap: {}, sets: {}, ...s.days[today] }); });
+function answer(id, how) {
+  if (!id || id === 'test') return hush();
+  if (how === 'snooze') changeToday(x => { x.snooze = { ...x.snooze, [id]: Date.now() + 600000 }; });
+  else changeToday(x => {
+    x.ack = { ...x.ack, [id]: true };
+    if (how === 'done' && isMeal(id)) x.eaten[id] = true;
+    if (how === 'done' && id === 'water') x.water = Math.min(20, (x.water || 0) + 1);
+  });
+  if (how === 'done' && id === 'workout') location.hash = 'workout';
+  if (how === 'done' && id === 'weigh') location.hash = 'progress';
+}
+
+function renderFaces() {
+  document.querySelectorAll('[data-face]').forEach(e => { e.innerHTML = S.photo ? `<img src="${S.photo}" alt="">` : esc((S.name || 'H')[0].toUpperCase()); });
+  $('bell').classList.toggle('live', S.alarms);
+}
+
+// ---------- account ----------
+let syncText = '';
+function renderAccount() {
+  const u = cloud.me();
+  document.querySelectorAll('[data-cloud]').forEach(e => { e.hidden = !cloud.enabled; });
+  $('account').hidden = !cloud.enabled;
+  $('account').innerHTML = u ? `<h2>Account</h2><p>Signed in as <b>${esc(u.email)}</b></p><p class="soft" id="syncnote" role="status">${esc(syncText)}</p><div class="acts"><button data-act="signout">Sign out</button><button data-act="askerase">Delete account</button></div>`
+    : '<h2>Account</h2><p>Sign in to keep your plan, photo and alarms in step on all your devices.</p><div class="acts"><button class="go" data-act="auth" data-id="up">Create account</button><button data-act="auth" data-id="in">Sign in</button></div>';
+  $('where').textContent = u ? 'Your plan is saved to your account and on this device.' : 'Your plan is kept on this device only. Save a backup to move it to another one.';
+}
+const AUTH = {
+  in: ['Welcome back!', 'Sign in to continue your journey.', 'Sign in', [['up', 'Create an account'], ['lost', 'Forgot password?']]],
+  up: ['Create account', 'Your measurements, meals, reminders and photo are stored online so your devices can share them. You can delete them at any time.', 'Create account', [['in', 'I already have an account']]],
+  lost: ['Reset your password', 'We will email you a link. Open it on this device.', 'Send the link', [['in', 'Back to sign in']]],
+  new: ['Choose a new password', 'Use at least 8 characters.', 'Save password', []],
+};
+let authMode = 'in';
+function showAuth(mode) {
+  authMode = mode;
+  const [title, sub, go, links] = AUTH[mode];
+  $('ah').textContent = title; $('asub').textContent = sub; $('u-go').textContent = go; $('u-go').disabled = false;
+  $('u-mail').hidden = $('u-email').disabled = mode === 'new';
+  $('u-word').hidden = $('u-pass').disabled = mode === 'lost';
+  $('u-pass').value = '';
+  $('u-pass').autocomplete = mode === 'in' ? 'current-password' : 'new-password';
+  $('u-links').innerHTML = links.map(([m, label]) => `<button type="button" class="plain" data-act="auth" data-id="${m}">${label}</button>`).join('');
+  showError('u-err', '');
+  if ($('welcome').open) $('welcome').close();
+  if (!$('auth').open) $('auth').showModal();
+}
+const REASONS = { invalid_credentials: 'That email and password do not match.', email_not_confirmed: 'Open the link we emailed you first, then sign in.', user_already_exists: 'That email already has an account. Sign in instead.', weak_password: 'Choose a longer or less common password.', same_password: 'Choose a password you have not used before.', over_email_send_rate_limit: 'Too many emails sent. Wait a few minutes and try again.' };
+const reason = e => REASONS[e.code] || (navigator.onLine ? 'That did not work. Please try again.' : 'You are offline. Connect to the internet and try again.');
+
 function renderMore() {
   const t = targets(S.profile, S.weights);
-  $('me').innerHTML = `<div class="face" aria-hidden="true">${esc((S.name || 'H')[0].toUpperCase())}</div><h2>${esc(S.name || 'Your profile')}</h2>`
+  $('me').innerHTML = `<div class="face" data-face aria-hidden="true"></div><h2>${esc(S.name || 'Your profile')}</h2>`
     + (t ? `<div class="facts"><div class="stat"><b class="big">${kg(t.w)}</b><span>current</span></div><div class="stat"><b class="big">${kg(t.gain ? t.goal : t.w)}</b><span>${t.gain ? 'next goal' : 'holding steady'}</span></div></div>` : '<p>Add your measurements to get daily goals.</p>');
   $('meedit').textContent = t ? 'Edit profile' : 'Set up my profile';
+  $('photobtn').textContent = S.photo ? 'Change photo' : 'Add a photo';
+  $('nophoto').hidden = !S.photo;
+  renderAccount();
 }
 
 function render() {
   const v = view(), dayName = DAYS[shownDay().getDay()];
   document.querySelectorAll('[data-view]').forEach(e => { e.hidden = e.dataset.view !== v; });
-  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v || (a.hash === '#more' && innerWidth < 900 && ['foods', 'kitchen'].includes(v)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v || (a.hash === '#more' && innerWidth < 900 && ['foods', 'kitchen', 'alerts'].includes(v)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.querySelectorAll('[data-head]').forEach(e => { e.hidden = e.dataset.head !== v; });
   document.body.dataset.v = v;
-  ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen, foods: renderFoods, more: renderMore })[v](dayName);
+  ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen, foods: renderFoods, alerts: renderAlerts, more: renderMore })[v](dayName);
+  document.querySelector('nav').style.setProperty('--i', Math.max(0, ['today', 'menu', 'workout', 'progress'].indexOf(v)) + (['foods', 'kitchen', 'alerts', 'more'].includes(v) ? 4 : 0));
+  renderFaces();
+  settleAlarm();
 }
 
 // ---------- saving ----------
@@ -217,6 +343,7 @@ function change(f) {
   $('status').hidden = persist(S);
   $('status').textContent = 'This browser is not letting the app save. Changes will be lost when you close it.';
   render();
+  cloud.queue();
   return () => change(s => Object.assign(s, structuredClone(before)));
 }
 function changeDay(f) {
@@ -254,6 +381,17 @@ function startTimer(seconds) {
 
 // ---------- buttons ----------
 let installPrompt;
+async function saveFile(file, message) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast(message);
+}
 const ACT = {
   day(b) { off = +b.dataset.n; plan = null; render(); },
   menuday(b) { menuDay = b.dataset.id; menuMode = 'day'; render(); },
@@ -266,6 +404,40 @@ const ACT = {
     next?.focus({ preventScroll: true });
   },
   begin() { $('welcome').close(); ACT.setup(); },
+  async alarms() {
+    const on = !S.alarms;
+    try { audio ??= new AudioContext(); audio.resume(); localStorage.setItem(CHECKED, Date.now()); } catch {}
+    if (on && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+    change(s => { s.alarms = on; });
+    if (on) cloud.startPush().catch(e => console.warn('push', e));
+  },
+  async testalarm() {
+    try { audio ??= new AudioContext(); audio.resume(); } catch {}
+    if ('Notification' in window && Notification.permission === 'default') { await Notification.requestPermission(); render(); cloud.startPush().catch(() => {}); }
+    const r = { id: 'test', test: true, label: 'Test alarm' };
+    ring(r); notify(r);
+  },
+  remind(b) { change(s => { s.reminders[b.dataset.id].on = !s.reminders[b.dataset.id].on; }); },
+  unremind(b) { toast('Reminder deleted.', change(s => { delete s.reminders[b.dataset.id]; })); },
+  calendar() {
+    saveFile(new File([toCalendar(S.reminders)], 'healthplus-reminders.ics', { type: 'text/calendar' }), 'Open the downloaded file to add your reminders.');
+  },
+  alarmdone() { answer(ringing, 'done'); },
+  alarmoff() { answer(ringing, 'off'); },
+  snooze() { answer(ringing, 'snooze'); },
+  photo() { $('photofile').click(); },
+  nophoto() { toast('Photo removed.', change(s => { s.photo = ''; })); },
+  auth(b) { showAuth(b.dataset.id); },
+  closeauth() { $('auth').close(); },
+  async signout() {
+    try { await cloud.signOut(); toast('Signed out. Your plan is safe in your account.'); } catch { toast('Your latest changes have not synced yet. Connect to the internet, then sign out.'); }
+  },
+  askerase() { $('erase').showModal(); },
+  keep() { $('erase').close(); },
+  async erase() {
+    $('erase').close();
+    try { await cloud.deleteAccount(); toast('Your account has been deleted.'); } catch { toast('Your account could not be deleted. Check your connection and try again.'); }
+  },
   look() { $('welcome').close(); },
   eat(b) {
     changeDay(x => flip(x.eaten, b.dataset.id));
@@ -300,18 +472,7 @@ const ACT = {
   close() { $('setup').close(); },
   timer(b) { startTimer(+b.dataset.n); },
   async install() { await installPrompt?.prompt(); installPrompt = null; $('installbtn').hidden = true; },
-  async backup() {
-    const file = new File([toBackup(S)], `healthplus-backup-${today}.json`, { type: 'application/json' });
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file);
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast('Backup saved to your downloads.');
-  },
+  backup() { saveFile(new File([toBackup(S)], `healthplus-backup-${today}.json`, { type: 'application/json' }), 'Backup saved to your downloads.'); },
   restore() { $('backupfile').click(); },
 };
 document.addEventListener('click', e => {
@@ -320,7 +481,7 @@ document.addEventListener('click', e => {
   const { id } = b;
   ACT[b.dataset.act](b);
   // Redrawing replaces the button, so give focus back for keyboard users.
-  if (id && id !== 'wstart' && !$('setup').open) $(id)?.focus({ preventScroll: true });
+  if (id && id !== 'wstart' && !document.querySelector('dialog[open]')) $(id)?.focus({ preventScroll: true });
 });
 
 const showError = (id, m) => { $(id).textContent = m; $(id).hidden = !m; };
@@ -360,6 +521,43 @@ $('backupfile').addEventListener('change', async e => {
 });
 
 $('foodq').addEventListener('input', renderFoods);
+$('alist').addEventListener('change', e => { const id = e.target.dataset.time; if (id && isTime(e.target.value)) change(s => { s.reminders[id].time = e.target.value; }); });
+$('alist').addEventListener('click', e => { if (e.target.dataset.time) try { e.target.showPicker(); } catch {} });
+$('alarmform').addEventListener('submit', e => {
+  e.preventDefault();
+  const label = $('a-label').value.trim(), time = $('a-time').value, days = [...$('a-days').querySelectorAll(':checked')].map(c => +c.value);
+  const error = !label ? 'Say what the reminder is for.' : !isTime(time) ? 'Choose a time.' : !days.length ? 'Choose at least one day.' : '';
+  showError('a-err', error);
+  if (error) return;
+  toast('Reminder added.', change(s => { s.reminders['my-' + Date.now().toString(36)] = { label, time, days: days.sort(), on: true }; }));
+  $('alarmform').reset();
+});
+$('photofile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    // Crop to a small square: quick to sync, and it drops the location data phones add to photos.
+    const im = await createImageBitmap(file), side = Math.min(im.width, im.height), c = document.createElement('canvas');
+    c.width = c.height = 320;
+    c.getContext('2d').drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, 320, 320);
+    toast('Photo updated.', change(s => { s.photo = c.toDataURL('image/jpeg', .85); }));
+  } catch { toast('That file could not be opened as a picture. Try a JPG or PNG.'); }
+});
+$('authform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('u-email').value.trim(), password = $('u-pass').value;
+  $('u-go').disabled = true;
+  showError('u-err', '');
+  try {
+    if (authMode === 'in') await cloud.signIn(email, password);
+    if (authMode === 'up' && !(await cloud.signUp(email, password)).session) { showAuth('in'); $('asub').textContent = 'Check your email and open the link we sent, then sign in here.'; return; }
+    if (authMode === 'lost') { await cloud.forgot(email); showAuth('in'); $('asub').textContent = 'If that email has an account, a reset link is on its way.'; return; }
+    if (authMode === 'new') await cloud.newPassword(password);
+    $('auth').close();
+    toast(authMode === 'new' ? 'Password saved.' : 'You are signed in.');
+  } catch (err) { showError('u-err', reason(err)); $('u-go').disabled = false; }
+});
 
 // ---------- app lifecycle ----------
 $('welcome').addEventListener('close', () => change(s => { s.seen = true; }));
@@ -376,4 +574,32 @@ navigator.storage?.persist?.(); // ask the browser not to clear the plan when sp
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 render();
 $('credits').innerHTML = Object.values(PHOTOS).map(p => `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
-if (!S.seen && !S.profile && !Object.keys(S.days).length && !Object.keys(S.weights).length) $('welcome').showModal();
+setInterval(checkAlarms, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAlarms(); });
+checkAlarms();
+
+// A tapped notification says which reminder it was, by message if the app is open or in the address if not.
+const fromNotice = d => { if (d?.id && Object.hasOwn(S.reminders, d.id)) answer(d.id, d.how); };
+navigator.serviceWorker?.addEventListener('message', e => fromNotice(e.data));
+const asked = new URLSearchParams(location.search);
+if (asked.has('reminder')) { fromNotice({ id: asked.get('reminder'), how: asked.get('how') }); history.replaceState(null, '', location.pathname + location.hash); }
+
+if (cloud.enabled) cloud.start({
+  read: () => S,
+  blank: empty,
+  write(plan) { S = clean(plan); $('toast').hidden = true; persist(S); render(); },
+  status(text) { syncText = text; if ($('syncnote')) $('syncnote').textContent = text; },
+  changed(event) {
+    if (event === 'PASSWORD_RECOVERY') showAuth('new');
+    if (cloud.me()) { if ($('welcome').open) $('welcome').close(); if (S.alarms) cloud.startPush().catch(() => {}); }
+    render();
+  },
+}).catch(() => {}); // offline before the account code was saved
+
+// First visit: splash, then the welcome screen
+if (document.documentElement.classList.contains('back')) $('splash').remove();
+else {
+  const go = () => { if (!$('splash')) return; $('splash').classList.add('gone'); setTimeout(() => $('splash')?.remove(), 500); if (!document.querySelector('dialog[open]') && !cloud.me()) $('welcome').showModal(); };
+  $('splash').onclick = go;
+  setTimeout(go, calm() ? 1200 : 2600);
+}

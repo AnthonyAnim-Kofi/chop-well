@@ -1,8 +1,8 @@
 // Keeps a copy of the app on the device so it opens without internet.
 // Change VERSION whenever any app file changes, or installed copies will keep the old one.
-const VERSION = 'healthplus-2';
+const VERSION = 'healthplus-3';
 const FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap';
-const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'manifest.webmanifest', 'img/athlete.webp', 'img/shake.jpg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'reminders.js', 'merge.js', 'cloud.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'img/athlete.webp', 'img/shake.jpg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const PHOTOS = 'avocado avocadotoast bananas banku beans beefstew eggs eggsbread fufu groundnuts jollof kenkey kontomire meatfish milk nuts oats okro omelette palava pancakes pbsandwich peanutbutter redred rice ricestew smoothie sweetpotato waakye yam yamegg yoghurt'.split(' ').map(p => `photos/${p}.jpg`);
 
 async function saveFonts(cache) {
@@ -22,10 +22,25 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || !(e.request.url.startsWith(self.registration.scope) || /^https:\/\/fonts\.g/.test(e.request.url))) return; // leave account traffic alone
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = e.request.mode === 'navigate' ? await cache.match('./') : await cache.match(e.request);
     return hit || fetch(e.request);
+  })());
+});
+
+// ---------- reminders ----------
+self.addEventListener('push', e => {
+  const r = e.data?.json() || {};
+  e.waitUntil(self.registration.showNotification(r.label || 'HealthPlus', { body: 'Time for this one. Tap to open HealthPlus.', tag: `${r.date}-${r.id}`, icon: 'icons/icon-192.png', data: { id: r.id }, actions: [{ action: 'done', title: 'Done' }, { action: 'snooze', title: 'In 10 min' }] }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const { id } = e.notification.data || {}, how = e.action, act = how && id && id !== 'test';
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window' });
+    if (open) { if (act) open.postMessage({ id, how }); return open.focus(); }
+    return self.clients.openWindow(act ? `./?reminder=${encodeURIComponent(id)}&how=${how}` : './');
   })());
 });
