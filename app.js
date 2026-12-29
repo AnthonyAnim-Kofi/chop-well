@@ -1,4 +1,4 @@
-import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOUR_WEEKS, photoFor, nextMeal } from './data.js';
+import { DAYS, MENU, SLOTS, WORKOUTS, KITCHEN, FOODS, GROUPS, GLASSES, FOUR_WEEKS, photoFor, nextMeal } from './data.js';
 import { PHOTOS } from './photos.js';
 import { figure } from './figures.js';
 import { iso, parse, gap, logs, targets, trend, checkProfile } from './targets.js';
@@ -13,7 +13,7 @@ const kg = n => Math.round(n * 10) / 10 + ' kg';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
 
 const HISTORY = 28; // days shown in the strip
-let S = load(), off = 0, plan = null, menuDay = null, today = iso(new Date());
+let S = load(), off = 0, plan = null, menuDay = null, menuMode = 'day', group = 'All', today = iso(new Date());
 
 const shownDay = () => { const d = new Date(); d.setDate(d.getDate() + off); return d; };
 const record = () => S.days[iso(shownDay())] || {};
@@ -54,15 +54,19 @@ function renderToday(dayName) {
   const x = record(), eaten = x.eaten || {}, total = SLOTS.length, n = eatenOn(iso(shownDay())), t = targets(S.profile, S.weights);
   const next = off === 0 ? nextMeal(eaten, new Date().getHours()) : null;
   $('dayname').textContent = (off === 0 ? 'Today, ' : off === -1 ? 'Yesterday, ' : '') + dayName + ' ' + nice(iso(shownDay()));
-  $('title').textContent = n === total ? 'All meals eaten. Well done!' : n ? `${n} of ${total} meals eaten` : 'Let’s fuel your day';
+  $('title').textContent = off === 0 && !n ? (S.name ? `Hello, ${S.name}!` : 'Let’s fuel your day') : n === total ? 'All meals eaten. Well done!' : n ? `${n} of ${total} meals eaten` : 'No meals ticked';
   $('lead').textContent = t ? 'Eat better. Train smarter. Live healthier.' : 'Tick each meal as you eat it. Add your measurements to get daily goals.';
-  $('ebar').style.width = n / total * 100 + '%';
   $('facts').innerHTML = t ? [
     ['M4 20h16M6 20V9h12v11M9 9a3 3 0 0 1 6 0M12 13v-2', kg(t.w), 'current weight'],
     ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 12h.01', t.gain ? kg(t.goal) : kg(t.w), t.gain ? 'next goal' : 'goal reached, hold steady'],
     ['M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3 0-6 2-10Z', t.c[0] === t.c[1] ? fmt(t.c[0]) : fmt(t.c[0]) + '–' + fmt(t.c[1]), 'kcal a day', 'sun'],
     ['M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11Z', t.protein.join('–') + ' g', 'protein a day', 'sun'],
   ].map(([d, big, label, tone = '']) => `<div class="stat ${tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><b class="big">${big}</b><span>${label}</span></div>`).join('') : '';
+  const glasses = x.water || 0, parts = [['Meals', n, total], ['Water', Math.min(glasses, GLASSES), GLASSES]];
+  if (WORKOUTS[dayName]) parts.push(['Workout sets', setsDone(dayName), setsTotal(dayName)]);
+  const pct = Math.round(parts.reduce((sum, [, a, b]) => sum + a / b, 0) / parts.length * 100);
+  $('goals').innerHTML = `<div class="dial" style="--p:${pct}%"><b>${pct}%</b></div><div><h2>${off === 0 ? 'Today’s progress' : 'Progress that day'}</h2><ul>${parts.map(([name, a, b]) => `<li class="${a >= b ? 'full' : ''}"><i>${CHECK}</i>${name}<b>${a} of ${b}</b></li>`).join('')}</ul></div>`;
+  $('water').innerHTML = `<h2>Water</h2><p><b class="big">${glasses}</b> of ${GLASSES} glasses</p><div class="cups" aria-hidden="true">${Array.from({ length: GLASSES }, (_, i) => `<i class="${i < glasses ? 'on' : ''}"></i>`).join('')}</div><div class="acts"><button class="go" id="water-up" data-act="water" data-n="1">Add a glass</button><button id="water-down" data-act="water" data-n="-1" aria-label="Remove a glass"${glasses ? '' : ' disabled'}>Undo</button></div>`;
   $('setupbtn').textContent = t ? 'Edit targets' : 'Set my targets';
   const strip = $('strip'), keep = strip.childElementCount ? strip.scrollLeft : 1e6;
   strip.innerHTML = Array.from({ length: HISTORY }, (_, i) => i - HISTORY + 1).map(o => {
@@ -87,7 +91,13 @@ function renderToday(dayName) {
 function renderMenu() {
   const now = DAYS[new Date().getDay()], day = menuDay || now;
   $('menudays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]).map(k => `<button id="menu-${k}" data-act="menuday" data-id="${k}" aria-pressed="${k === day}" aria-label="${k}">${k.slice(0, 3)}</button>`).join('');
-  $('menuday').textContent = day + (day === now ? ', today' : '');
+  const week = menuMode === 'week';
+  $('tab-day').setAttribute('aria-pressed', !week);
+  $('tab-week').setAttribute('aria-pressed', week);
+  $('menudays').hidden = $('menucards').hidden = week;
+  $('menuweek').hidden = !week;
+  $('menuday').textContent = week ? 'Weekly meal plan' : day + (day === now ? ', today' : '');
+  $('menuweek').innerHTML = week ? [1, 2, 3, 4, 5, 6, 0].map(i => DAYS[i]).map(k => `<li class="card">${photo(MENU[k][1])}<div><b>${k}${k === now ? ', today' : ''}</b><small>${MENU[k].join('<br>')}</small><button class="sm" id="open-${k}" data-act="menuday" data-id="${k}" aria-label="See ${k}">See ${k}</button></div></li>`).join('') : '';
   $('menucards').innerHTML = ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map((m, i) => `<article class="card">${photo(MENU[day][i])}<div><small>${m}</small><b>${MENU[day][i]}</b></div></article>`).join('');
 }
 
@@ -102,6 +112,9 @@ function renderWorkout(dayName) {
   $('wpick').innerHTML = Object.keys(WORKOUTS).map(k => `<button id="pick-${k}" data-act="pick" data-id="${k}" aria-pressed="${k === wd}">${k}</button>`).join('');
   $('wbar').style.width = n / all * 100 + '%';
   $('wcount').textContent = n === all ? 'All sets done. Great work!' : `${n} of ${all} sets done`;
+  $('wfig').innerHTML = figure(photoFor(moves[0][0]));
+  $('wstart').textContent = n === 0 ? 'Start workout' : n === all ? 'Done for today' : 'Continue workout';
+  $('wstart').disabled = n === all;
   $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="card">${figure(photoFor(m))}<div><b>${m}</b><small>${count} × ${reps}</small><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></div></li>`).join('');
 }
 
@@ -112,6 +125,10 @@ function renderProgress() {
   $('ptitle').textContent = !t ? 'Watch yourself grow' : t.gain ? `${kg(t.goal - t.w)} to your next goal` : 'Goal reached. Hold steady';
   $('pbar').style.width = done * 100 + '%';
   $('pnote').textContent = !t ? 'Set your targets on the Dashboard to see your goal here.' : t.gain ? `Started at ${kg(start)}, now ${kg(t.w)}, aiming for ${kg(t.goal)}` : `Now ${kg(t.w)}`;
+  const days = Object.values(S.days), meals = days.reduce((c, d) => c + Object.values(d.eaten || {}).filter(Boolean).length, 0);
+  const sessions = days.reduce((c, d) => c + Object.keys(WORKOUTS).filter(k => Object.values(d.sets?.[k] || {}).filter(Boolean).length >= setsTotal(k)).length, 0);
+  const moved = l.length ? Math.round((l.at(-1)[1] - l[0][1]) * 10) / 10 : 0;
+  $('summary').innerHTML = [[t ? t.bmi.toFixed(1) : '–', t ? (t.bmi < 18.5 ? 'BMI, below the healthy range' : 'BMI, in the healthy range') : 'BMI, needs your height'], [(moved > 0 ? '+' : moved < 0 ? '−' : '') + kg(Math.abs(moved)), 'since you started'], [meals, 'meals eaten'], [sessions, 'workouts finished']].map(([big, label]) => `<div class="stat"><b class="big">${big}</b><span>${label}</span></div>`).join('');
   $('four').innerHTML = FOUR_WEEKS.map((f, i) => `<li class="row"><span class="big" style="width:26px">${i + 1}</span><div>${f}${i + 1 === week ? '<small><b>You are here</b></small>' : ''}</div></li>`).join('');
   $('log').innerHTML = l.slice().reverse().map(([k, w]) => `<li class="row"><div><b>${kg(w)}</b><small>${nice(k)}</small></div><button class="sm" data-act="del" data-id="${k}" aria-label="Delete ${nice(k)}">Delete</button></li>`).join('');
   $('calc').innerHTML = t ? `<h3>How your targets are worked out</h3><p>Calories use the Mifflin-St Jeor formula times your activity level${t.gain ? ', plus 400 kcal for gaining' : ''}${S.profile.extra ? `, plus the ${S.profile.extra} kcal you added` : ''}. Protein is about 1.35 to 1.6 g per kg. A healthy BMI at your height starts at ${kg(t.lo)}. ${t.gain ? `At about 0.25 kg a week, ${kg(t.goal)} is roughly ${Math.ceil((t.goal - t.w) / .25)} weeks away.` : ''}</p>` : '';
@@ -134,7 +151,7 @@ function drawChart(l, t) {
   let g = '';
   for (let i = a; i <= b; i += step) g += `<path d="M36 ${Y(i)}H${W}" stroke="var(--line)"/><text x="0" y="${Y(i) + 5}" font-size="13" fill="var(--soft)">${i}</text>`;
   if (t?.gain) g += `<path d="M36 ${Y(t.goal)}H${W}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 5"/><text x="${W - 4}" y="${Y(t.goal) - 7}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">Goal ${kg(t.goal)}</text>`;
-  svg.innerHTML = g + `<text x="36" y="${H - 4}" font-size="13" fill="var(--soft)">${nice(from)}</text><text x="${W}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${nice(iso(end))}</text><path d="M${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}" fill="none" stroke="var(--go)" stroke-width="2" stroke-linejoin="round"/>` + l.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--go)" stroke="var(--card)" stroke-width="2"/>`).join('') + '<path id="hair" stroke="var(--ink)"/>';
+  svg.innerHTML = g + `<text x="36" y="${H - 4}" font-size="13" fill="var(--soft)">${nice(from)}</text><text x="${W}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${nice(iso(end))}</text><path d="M${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}" fill="none" stroke="var(--go)" stroke-width="2" stroke-linejoin="round"/><path d="M${X(l[0][0])} ${H - 30}L${l.map(p => X(p[0]) + ' ' + Y(p[1])).join('L')}L${X(l.at(-1)[0])} ${H - 30}Z" fill="var(--em)" opacity=".13"/>` + l.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--go)" stroke="var(--card)" stroke-width="2"/>`).join('') + '<path id="hair" stroke="var(--ink)"/>';
   const show = p => { $('tip').textContent = `${nice(p[0])}: ${kg(p[1])}`; };
   show(l.at(-1));
   svg.onpointermove = e => {
@@ -152,13 +169,27 @@ function renderKitchen() {
   $('shop').innerHTML = KITCHEN.map(([item, why], i) => `<li><button id="shop-${i}" data-act="shop" data-id="${esc(item)}" aria-pressed="${!!S.shop[item]}">${photo(item)}<i>${CHECK}</i><b>${item}</b><small>${why}</small></button></li>`).join('');
 }
 
+function renderFoods() {
+  const q = $('foodq').value.trim().toLowerCase(), list = FOODS.filter(([name, g]) => (group === 'All' || g === group) && name.toLowerCase().includes(q));
+  $('foodgroups').innerHTML = GROUPS.map((g, i) => `<button id="group-${i}" data-act="group" data-id="${g}" aria-pressed="${g === group}">${g}</button>`).join('');
+  $('foodlist').innerHTML = list.map(([name, , kcal, protein, pic]) => `<li class="card"><img src="photos/${pic}.jpg" alt="" loading="lazy"><b>${name}</b><small>${kcal} kcal, ${protein} g protein</small></li>`).join('');
+  $('nofood').hidden = !!list.length;
+}
+
+function renderMore() {
+  const t = targets(S.profile, S.weights);
+  $('me').innerHTML = `<div class="face" aria-hidden="true">${esc((S.name || 'H')[0].toUpperCase())}</div><h2>${esc(S.name || 'Your profile')}</h2>`
+    + (t ? `<div class="facts"><div class="stat"><b class="big">${kg(t.w)}</b><span>current</span></div><div class="stat"><b class="big">${kg(t.gain ? t.goal : t.w)}</b><span>${t.gain ? 'next goal' : 'holding steady'}</span></div></div>` : '<p>Add your measurements to get daily goals.</p>');
+  $('meedit').textContent = t ? 'Edit profile' : 'Set up my profile';
+}
+
 function render() {
   const v = view(), dayName = DAYS[shownDay().getDay()];
   document.querySelectorAll('[data-view]').forEach(e => { e.hidden = e.dataset.view !== v; });
-  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash.slice(1) === v || (a.hash === '#more' && innerWidth < 900 && ['foods', 'kitchen'].includes(v)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   document.querySelectorAll('[data-head]').forEach(e => { e.hidden = e.dataset.head !== v; });
   document.body.dataset.v = v;
-  ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen })[v](dayName);
+  ({ today: renderToday, menu: renderMenu, workout: renderWorkout, progress: renderProgress, kitchen: renderKitchen, foods: renderFoods, more: renderMore })[v](dayName);
 }
 
 // ---------- saving ----------
@@ -225,7 +256,17 @@ function startTimer(seconds) {
 let installPrompt;
 const ACT = {
   day(b) { off = +b.dataset.n; plan = null; render(); },
-  menuday(b) { menuDay = b.dataset.id; render(); },
+  menuday(b) { menuDay = b.dataset.id; menuMode = 'day'; render(); },
+  menumode(b) { menuMode = b.dataset.id; render(); },
+  group(b) { group = b.dataset.id; render(); },
+  water(b) { changeDay(x => { x.water = Math.max(0, Math.min(20, (x.water || 0) + +b.dataset.n)); }); if (+b.dataset.n > 0 && record().water === GLASSES) celebrate(); },
+  startworkout() {
+    const next = document.querySelector('#moves .tick[aria-pressed=false]');
+    next?.closest('li').scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    next?.focus({ preventScroll: true });
+  },
+  begin() { $('welcome').close(); ACT.setup(); },
+  look() { $('welcome').close(); },
   eat(b) {
     changeDay(x => flip(x.eaten, b.dataset.id));
     if (record().eaten[b.dataset.id]) {
@@ -251,6 +292,7 @@ const ACT = {
   setup() {
     const p = S.profile, t = targets(p, S.weights);
     $('setupform').reset();
+    $('s-name').value = S.name;
     if (p) { $('s-kg').value = t.w; $('s-cm').value = p.cm; $('s-age').value = p.age; $('s-sex').value = p.sex; $('s-act').value = String(p.act); }
     showError('s-err', '');
     $('setup').showModal();
@@ -278,7 +320,7 @@ document.addEventListener('click', e => {
   const { id } = b;
   ACT[b.dataset.act](b);
   // Redrawing replaces the button, so give focus back for keyboard users.
-  if (id && !$('setup').open) $(id)?.focus({ preventScroll: true });
+  if (id && id !== 'wstart' && !$('setup').open) $(id)?.focus({ preventScroll: true });
 });
 
 const showError = (id, m) => { $(id).textContent = m; $(id).hidden = !m; };
@@ -290,6 +332,7 @@ $('setupform').addEventListener('submit', e => {
   if (error) return showError('s-err', error);
   const t = targets(S.profile, S.weights);
   change(s => {
+    s.name = $('s-name').value.trim().slice(0, 40);
     s.profile = { ...s.profile, ...p, sex: $('s-sex').value, act: +$('s-act').value };
     if (!t || t.w !== p.kg) s.weights[today] = p.kg;
   });
@@ -316,8 +359,11 @@ $('backupfile').addEventListener('change', async e => {
   } catch { toast('That file is not a HealthPlus backup.'); }
 });
 
+$('foodq').addEventListener('input', renderFoods);
+
 // ---------- app lifecycle ----------
-addEventListener('hashchange', () => { off = 0; plan = null; menuDay = null; render(); scrollTo(0, 0); });
+$('welcome').addEventListener('close', () => change(s => { s.seen = true; }));
+addEventListener('hashchange', () => { off = 0; plan = null; menuDay = null; menuMode = 'day'; render(); scrollTo(0, 0); });
 function newDay() { const n = iso(new Date()); if (n !== today) { today = n; off = 0; render(); } }
 setInterval(newDay, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
@@ -330,3 +376,4 @@ navigator.storage?.persist?.(); // ask the browser not to clear the plan when sp
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 render();
 $('credits').innerHTML = Object.values(PHOTOS).map(p => `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
+if (!S.seen && !S.profile && !Object.keys(S.days).length && !Object.keys(S.weights).length) $('welcome').showModal();

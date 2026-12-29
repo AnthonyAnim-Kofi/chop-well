@@ -38,6 +38,17 @@ export const KITCHEN = [
   ['Bananas', 'Snacks and shakes'], ['Yam and plantain', 'Energy'], ['Sweet potatoes', 'Energy'], ['Rice and oats', 'Energy'], ['Beans', 'Protein and energy'],
 ];
 
+// Nutrition library: food, group, kcal and grams of protein per 100 g, picture.
+// Rounded from standard food composition tables. Cooked dishes are left out because recipes vary too much.
+export const GROUPS = ['All', 'Protein', 'Energy', 'Healthy fats', 'Fruit and dairy'];
+export const FOODS = [
+  ['Eggs, boiled', 'Protein', 155, 13, 'eggs'], ['Chicken, roasted', 'Protein', 239, 27, 'meatfish'], ['Tilapia, cooked', 'Protein', 128, 26, 'banku'], ['Black-eyed beans, cooked', 'Protein', 116, 8, 'beans'],
+  ['Rice, cooked', 'Energy', 130, 3, 'rice'], ['Yam, boiled', 'Energy', 116, 1, 'yam'], ['Sweet potato, boiled', 'Energy', 76, 1, 'sweetpotato'], ['Oats, dry', 'Energy', 379, 13, 'oats'],
+  ['Groundnuts', 'Healthy fats', 567, 26, 'groundnuts'], ['Peanut butter', 'Healthy fats', 588, 25, 'peanutbutter'], ['Cashews', 'Healthy fats', 553, 18, 'nuts'], ['Avocado', 'Healthy fats', 160, 2, 'avocado'],
+  ['Banana', 'Fruit and dairy', 89, 1, 'bananas'], ['Whole milk', 'Fruit and dairy', 61, 3, 'milk'], ['Yoghurt, plain', 'Fruit and dairy', 61, 3, 'yoghurt'],
+];
+export const GLASSES = 8; // of water a day
+
 export const FOUR_WEEKS = [
   'Settle into regular meals and snacks', 'Keep meals up and begin strength training',
   'Increase portions if your weight is not rising', 'Check your weight and assess progress',
