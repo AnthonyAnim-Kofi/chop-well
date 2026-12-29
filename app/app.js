@@ -23,6 +23,7 @@ const view = () => { const h = location.hash.slice(1); return document.querySele
 const tickBtn = (id, act, data, on, label) => `<button class="tick" id="${id}" data-act="${act}" data-id="${esc(data)}" aria-pressed="${!!on}" aria-label="${esc(label)}">${CHECK}</button>`;
 
 const photo = (name, cls = '') => { const k = photoFor(name); return PHOTOS[k] ? `<img class="${cls}" src="photos/${k}.jpg" alt="" loading="lazy">` : `<span class="nophoto ${cls}"></span>`; };
+const exercise = name => PHOTOS[photoFor(name)] ? photo(name) : figure(photoFor(name)); // a moving drawing where there is no picture
 const eatenOn = k => SLOTS.filter(s => S.days[k]?.eaten?.[s.id]).length;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -114,10 +115,10 @@ function renderWorkout(dayName) {
   $('wpick').innerHTML = Object.keys(WORKOUTS).map(k => `<button id="pick-${k}" data-act="pick" data-id="${k}" aria-pressed="${k === wd}">${k}</button>`).join('');
   $('wbar').style.width = n / all * 100 + '%';
   $('wcount').textContent = n === all ? 'All sets done. Great work!' : `${n} of ${all} sets done`;
-  $('wfig').innerHTML = figure(photoFor(moves[0][0]));
+  $('wfig').innerHTML = exercise(moves[0][0]);
   $('wstart').textContent = n === 0 ? 'Start workout' : n === all ? 'Done for today' : 'Continue workout';
   $('wstart').disabled = n === all;
-  $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="card">${figure(photoFor(m))}<div><b>${m}</b><small>${count} × ${reps}</small><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></div></li>`).join('');
+  $('moves').innerHTML = moves.map(([m, count, reps], i) => `<li class="card">${exercise(m)}<div><b>${m}</b><small>${count} × ${reps}</small><span class="sets">${Array.from({ length: count }, (_, j) => tickBtn(`set-${i}-${j}`, 'set', `${wd}|${i}-${j}`, sets[i + '-' + j], `${m} set ${j + 1} done`)).join('')}</span></div></li>`).join('');
 }
 
 function renderProgress() {
@@ -573,7 +574,7 @@ $('ioshint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || !!navigator.st
 navigator.storage?.persist?.(); // ask the browser not to clear the plan when space runs low
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 render();
-$('credits').innerHTML = Object.values(PHOTOS).map(p => p.ai ? `<li>${esc(p.title)}, made with AI</li>` : `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
+$('credits').innerHTML = Object.values(PHOTOS).map(p => p.ai || p.supplied ? `<li>${esc(p.title)}, ${p.ai ? 'made with AI' : 'supplied by the site owner'}</li>` : `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
 setInterval(checkAlarms, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAlarms(); });
 checkAlarms();

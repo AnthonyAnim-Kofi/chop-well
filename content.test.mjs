@@ -10,11 +10,11 @@ test('every dish and ingredient has a credited photo', () => {
   const names = [...DAYS.flatMap(d => MENU[d]), ...SLOTS.flatMap(s => [s.dish('Monday'), ...(s.swaps || [])]), ...KITCHEN.map(k => k[0])];
   for (const n of names) {
     const k = photoFor(n), p = PHOTOS[k];
-    assert.ok(p && (p.ai || p.by && p.lic && p.page && p.licurl), `${n} -> ${k}`);
+    assert.ok(p && (p.ai || p.supplied || p.by && p.lic && p.page && p.licurl), `${n} -> ${k}`);
     assert.ok(existsSync(`app/photos/${k}.jpg`), k);
   }
 });
-test('every exercise has a figure', () => { for (const [, moves] of Object.values(WORKOUTS)) for (const [m] of moves) assert.ok(figure(photoFor(m)), m); });
+test('every exercise has a figure', () => { for (const [, moves] of Object.values(WORKOUTS)) for (const [m] of moves) assert.ok(PHOTOS[photoFor(m)] || figure(photoFor(m)), m); });
 test('offline copy includes every app file', () => {
   const sw = readFileSync('app/sw.js', 'utf8');
   for (const f of readdirSync('app/photos')) assert.ok(sw.includes(f.replace('.jpg', '')), f);
