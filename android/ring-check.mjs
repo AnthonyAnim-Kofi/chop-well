@@ -1,4 +1,5 @@
 // Installs the app on an emulator, uses it like a person would, and checks that alarms ring while the phone is locked.
+process.on('exit', c => console.log('exit', c));
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const PKG = 'app.healthplus.planner', OUT = 'emulator-shots', sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,16 +26,41 @@ function tapText(text) {
 }
 // Runs script inside the HealthPlus page of the debug build
 let ws, n = 0; const wait = new Map();
-async function page() {
-  ws?.close();
-  const socket = await until(() => /@(webview_devtools_remote_\d+)/.exec(sh('cat /proc/net/unix'))?.[1], 60000);
+const limit = (p, ms) => Promise.race([p, sleep(ms).then(() => undefined)]);
+async function connect() {
+  ws?.close(); ws = null;
+  const socket = /@(webview_devtools_remote_\d+)/.exec(sh('cat /proc/net/unix'))?.[1];
+  if (!socket) return false;
   adb('forward', 'tcp:9333', `localabstract:${socket}`);
-  const tab = await until(async () => (await fetch('http://127.0.0.1:9333/json').then(r => r.json()).catch(() => [])).find(t => t.url.includes('chop-well')), 60000);
-  ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r; });
-  ws.onmessage = e => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result); };
-  await until(() => js("return document.readyState==='complete'&&!!document.getElementById('meals')?.children.length"), 60000);
+  const tabs = await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(e => { console.log('  devtools:', e.cause?.code || e.message); return []; });
+  const tab = tabs.find(t => t.url.includes('chop-well'));
+  if (!tab) { console.log('  pages:', tabs.map(t => t.url).join() || 'none'); return false; }
+  const url = tab.webSocketDebuggerUrl?.replace(/^ws:\/\/[^/]*/, 'ws://127.0.0.1:9333') || `ws://127.0.0.1:9333/devtools/page/${tab.id}`;
+  const next = new WebSocket(url);
+  const open = await limit(new Promise(r => { next.onopen = () => r(true); next.onerror = e => { console.log('  socket:', e.message || e.error?.message || 'refused', url); r(false); }; }), 8000);
+  if (!open) return false;
+  next.onmessage = e => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result); wait.delete(m.id); };
+  next.onclose = () => { if (ws === next) ws = null; };
+  ws = next;
+  return true;
 }
-const js = x => new Promise(r => { wait.set(++n, v => r(v?.exceptionDetails ? (console.log('page error', v.exceptionDetails.exception?.description), null) : v?.result?.value)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const $=i=>document.getElementById(i),w=t=>new Promise(r=>setTimeout(r,t));${x}})()`, awaitPromise: true, returnByValue: true } })); });
+async function js(x) {
+  for (let tries = 0; tries < 6; tries++) {
+    if (!ws && !await connect()) { await sleep(1500); continue; }
+    const id = ++n, answer = new Promise(r => wait.set(id, r));
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(async()=>{const $=i=>document.getElementById(i),w=t=>new Promise(r=>setTimeout(r,t));${x}})()`, awaitPromise: true, returnByValue: true } }));
+    const v = await limit(answer, 15000);
+    if (!v) { ws = null; await sleep(800); continue; } // the page was replaced while we waited
+    if (v.exceptionDetails) console.log('  page error:', v.exceptionDetails.exception?.description?.slice(0, 200));
+    return v.exceptionDetails ? null : v.result?.value;
+  }
+  return null;
+}
+async function page() {
+  ws = null;
+  const ready = await until(() => js("return document.readyState==='complete'&&!!document.getElementById('meals')?.children.length"), 120000);
+  if (!ready) { shot('0-stuck'); console.log(sh('dumpsys activity activities | grep -E "Resumed"'), adb('logcat', '-d').split('\n').filter(l => /healthplus|chromium|AndroidRuntime/i.test(l)).slice(-40).join('\n')); console.log('FAIL the page opens'); process.exit(1); }
+}
 const plan = () => js("return JSON.parse(localStorage['chop-well'])");
 // A reminder for the next minute that is at least 25 seconds away, by the phone's own clock
 async function remind(label) {

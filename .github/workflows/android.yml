@@ -66,5 +66,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-${{ matrix.api }}
+          overwrite: true
           path: emulator-shots
           if-no-files-found: ignore
