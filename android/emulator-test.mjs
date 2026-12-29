@@ -1,0 +1,93 @@
+// Installs the app on an emulator, uses it like a person would, and checks that alarms ring while the phone is locked.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const PKG = 'app.healthplus.planner', OUT = 'emulator-shots', sleep = ms => new Promise(r => setTimeout(r, ms));
+mkdirSync(OUT, { recursive: true });
+const adb = (...a) => { const r = spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 }); return (r.stdout || '') + (r.stderr || ''); };
+const sh = c => adb('shell', c);
+const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+let fails = 0;
+const check = (name, ok, detail = '') => { console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); if (!ok) fails++; };
+const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await f(); if (v) return v; await sleep(400); } return false; };
+const top = () => sh('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:"');
+const ringing = () => /AlarmService/.test(sh(`dumpsys activity services ${PKG}`));
+const sounding = () => /usage=USAGE_ALARM/.test(sh('dumpsys audio | grep -A3 -i "state:started"')) || /state:started.*USAGE_ALARM/.test(sh('dumpsys audio').replace(/\r/g, ''));
+const alarms = () => [...sh(`dumpsys alarm | grep "healthplus:"`).matchAll(/healthplus:([\w-]+)/g)].map(m => m[1]);
+const asleep = () => /mWakefulness=(Asleep|Dozing)/.test(sh('dumpsys power'));
+const locked = () => /(mShowingLockscreen|isKeyguardShowing|mKeyguardShowing|showing)=true/.test(sh('dumpsys window | grep -i keyguard') + sh('dumpsys activity activities | grep -i keyguard'));
+async function lock() { sh('input keyevent KEYCODE_SLEEP'); await until(asleep, 8000); await sleep(1500); }
+async function wake() { sh('input keyevent KEYCODE_WAKEUP'); await sleep(600); sh('wm dismiss-keyguard'); await sleep(1000); }
+function tapText(text) {
+  sh('uiautomator dump /sdcard/ui.xml'); const xml = sh('cat /sdcard/ui.xml');
+  const m = new RegExp(`text="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, 'i').exec(xml);
+  if (!m) return false;
+  sh(`input tap ${(+m[1] + +m[3]) / 2 | 0} ${(+m[2] + +m[4]) / 2 | 0}`); return true;
+}
+// Runs script inside the HealthPlus page of the debug build
+let ws, n = 0; const wait = new Map();
+async function page() {
+  ws?.close();
+  const socket = await until(() => /@(webview_devtools_remote_\d+)/.exec(sh('cat /proc/net/unix'))?.[1], 60000);
+  adb('forward', 'tcp:9333', `localabstract:${socket}`);
+  const tab = await until(async () => (await fetch('http://127.0.0.1:9333/json').then(r => r.json()).catch(() => [])).find(t => t.url.includes('chop-well')), 60000);
+  ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r; });
+  ws.onmessage = e => { const m = JSON.parse(e.data); wait.get(m.id)?.(m.result); };
+  await until(() => js("return document.readyState==='complete'&&!!document.getElementById('meals')?.children.length"), 60000);
+}
+const js = x => new Promise(r => { wait.set(++n, v => r(v?.exceptionDetails ? (console.log('page error', v.exceptionDetails.exception?.description), null) : v?.result?.value)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const $=i=>document.getElementById(i),w=t=>new Promise(r=>setTimeout(r,t));${x}})()`, awaitPromise: true, returnByValue: true } })); });
+const plan = () => js("return JSON.parse(localStorage['chop-well'])");
+// A reminder for the next minute that is at least 25 seconds away, by the phone's own clock
+async function remind(label) {
+  const id = await js(`location.hash='alerts';await w(300);const d=new Date(Date.now()+85000);$('a-label').value='${label}';$('a-time').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');$('alarmform').requestSubmit();await w(1200);return Object.entries(JSON.parse(localStorage['chop-well']).reminders).find(([,r])=>r.label==='${label}')[0]`);
+  return id;
+}
+
+console.log(adb('install', '-r', process.argv[2]).trim());
+sh('settings put system screen_off_timeout 600000'); sh('locksettings set-disabled false');
+adb('logcat', '-c');
+sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+await page();
+console.log('webview', await js('return navigator.userAgent.match(/Chrome\\/\\S+/)[0]'));
+check('the page knows it is in the app', await js('return !!window.HealthPlusPhone'));
+await until(() => js("return $('welcome').open"), 15000); await sleep(800); shot('1-welcome');
+await js("document.querySelector('[data-act=guest]').click();await w(400);$('s-name').value='Ama';$('s-kg').value='55';$('s-cm').value='172';$('s-age').value='25';$('setupform').requestSubmit();await w(600)"); await sleep(800); shot('2-home');
+await js("location.hash='alerts';await w(400);$('alarms').click();await w(500)");
+check('it asks to send notifications', await until(() => tapText('Allow'), 15000));
+await sleep(1200); shot('3-reminders');
+check('no permission is missing', await until(() => js("return $('allow').hidden&&$('anote').textContent===''"), 8000), await js("return $('anote').textContent"));
+const set = await until(() => { const a = alarms(); return a.includes('lunch') && a.includes('dinner') && a; }, 8000);
+check('reminders became phone alarms', set, String(alarms()));
+
+let id = await remind('Vitamins');
+await lock(); check('the phone is asleep', asleep());
+check('the alarm rings on time while locked', await until(ringing, 110000));
+await sleep(2500); shot('4-locked-alarm');
+check('the screen wakes and shows the alarm', !asleep() && /AlarmActivity/.test(top()), top());
+check('it plays sound as an alarm', await until(sounding, 5000), sh('dumpsys audio | grep -i "AudioPlaybackConfiguration" | tail -5'));
+check('Done answers it', await until(() => tapText('Done'), 8000)); check('it stops ringing', await until(() => !ringing(), 6000));
+await wake(); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(2500);
+check('HealthPlus records the answer', await until(async () => Object.values((await plan())?.days || {}).some(d => d.ack?.[id]), 8000));
+
+id = await remind('Stretch');
+sh('am kill ' + PKG); sh('input keyevent KEYCODE_HOME'); await sleep(800); sh(`am kill ${PKG}`); await lock();
+check('an alarm rings after the app is closed', await until(ringing, 110000));
+await sleep(2000); shot('5-closed-app-alarm');
+check('Snooze answers it', await until(() => tapText('Ring again in 10 minutes'), 8000)); check('snooze stops the sound', await until(() => !ringing(), 6000));
+await sleep(800); check('it is set to ring again', alarms().includes(id), String(alarms()));
+await wake();
+
+sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(1500); await page();
+check('the plan is still there after closing', (await plan())?.name === 'Ama');
+check('the snooze reached HealthPlus', await until(async () => Object.values((await plan()).days).some(d => d.snooze?.[id]), 8000));
+await js(`const p=JSON.parse(localStorage['chop-well']);location.hash='alerts';await w(300);$('on-dinner').click();await w(900)`);
+check('turning a reminder off removes its alarm', await until(() => !alarms().includes('dinner'), 6000));
+await js("location.hash='today';await w(200);$('eat-bedtime')?.click();await w(900)");
+await js("location.hash='alerts';await w(300);$('testbtn').click()"); await lock();
+check('the test alarm rings', await until(ringing, 25000)); await sleep(1500); shot('6-test-alarm'); await until(() => tapText('Got it'), 6000);
+await wake();
+
+adb('reboot'); await sleep(8000); adb('wait-for-device'); await until(() => sh('getprop sys.boot_completed').trim() === '1', 180000); await sleep(25000);
+check('alarms return after the phone restarts', await until(() => alarms().includes('lunch'), 40000), String(alarms()));
+const crash = adb('logcat', '-d', '-b', 'crash'); check('no crashes', !crash.includes(PKG), crash.slice(0, 1500));
+writeFileSync(`${OUT}/log.txt`, adb('logcat', '-d').split('\n').filter(l => /healthplus/i.test(l)).slice(-400).join('\n'));
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

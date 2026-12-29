@@ -45,7 +45,7 @@
 <div class="top" data-head="progress" hidden><h1 id="ptitle"></h1><div class="bar"><i id="pbar"></i></div><p class="barnote" id="pnote"></p><div class="facts" id="summary"></div></div>
 <div class="top" data-head="kitchen" hidden><h1>Stock the kitchen</h1><p class="lead">Tap a picture when you have it at home.</p><div class="bar"><i id="kbar"></i></div><p class="barnote" id="kcount" role="status"></p></div>
 <div class="top" data-head="foods" hidden><h1>Nutrition library</h1><p class="lead">Calories and protein in 100 g of everyday foods.</p><input id="foodq" type="search" placeholder="Search foods" aria-label="Search foods" autocomplete="off"><div class="strip days7" id="foodgroups" role="group" aria-label="Choose a food group"></div></div>
-<div class="top" data-head="alerts" hidden><h1>Reminders</h1><p class="lead" id="alead"></p><button class="switch" role="switch" id="alarms" data-act="alarms"><i></i><span>Alarms</span></button><p class="barnote" id="anote" role="status"></p></div>
+<div class="top" data-head="alerts" hidden><h1>Reminders</h1><p class="lead" id="alead"></p><button class="switch" role="switch" id="alarms" data-act="alarms"><i></i><span>Alarms</span></button><p class="barnote" id="anote" role="status"></p><button class="go" id="allow" data-act="allow" hidden>Allow alarms</button></div>
 <div class="top" data-head="more" hidden><h1>Profile and settings</h1></div>
 </header>
 <main>
@@ -64,11 +64,12 @@
 <section data-view="foods" hidden><ul class="tiles" id="foodlist"></ul><p id="nofood" hidden>No food matches that search.</p><p>Values are rounded averages. Cooked dishes such as waakye or fufu with soup vary with the recipe, so they are not listed.</p></section>
 <section data-view="alerts" hidden><ul class="alist" id="alist"></ul>
 <div class="two"><div><h2>Add your own</h2><form id="alarmform" novalidate><label>What for<input id="a-label" maxlength="60" autocomplete="off" placeholder="Take my vitamins"></label><label>Time<input id="a-time" type="time"></label><fieldset><legend>Days</legend><div class="chips" id="a-days"></div></fieldset><p class="err" id="a-err" role="alert" hidden></p><button class="go">Add reminder</button></form></div>
-<div><h2>When the app is closed</h2><p id="closednote"></p><div class="acts"><button data-act="calendar">Add to my calendar</button><button data-act="testalarm">Test the alarm</button></div></div></div></section>
+<div><h2 id="closedhead"></h2><p id="closednote"></p><div class="acts"><button data-act="calendar" id="calbtn">Add to my calendar</button><button data-act="testalarm" id="testbtn"></button></div></div></div></section>
 <section data-view="more" hidden><div class="two"><div><div class="me" id="me"></div><div class="acts mid"><button class="sm" data-act="photo" id="photobtn"></button><button class="sm" data-act="nophoto" id="nophoto">Remove photo</button></div><input type="file" id="photofile" accept="image/*" hidden><button class="go" data-act="setup" id="meedit"></button>
 <ul class="links"><li><a href="#alerts">Reminders</a></li><li><a href="#foods">Nutrition library</a></li><li><a href="#kitchen">Kitchen list and shake recipe</a></li><li><a href="#progress">Weight and progress</a></li></ul></div>
 <div><div id="account" hidden></div><h2>App and data</h2><p id="where"></p>
 <div class="acts"><button data-act="install" id="installbtn" hidden>Install app</button><button data-act="backup">Save a backup</button><button data-act="restore">Restore a backup</button></div>
+<p id="getapp" hidden><a class="appbtn" id="applink">Get the Android app</a> Its alarms ring even when your phone is locked.</p>
 <p id="ioshint" hidden>To install on iPhone, tap Share in Safari, then Add to Home Screen.</p>
 <h2 class="about">About HealthPlus</h2><p>A weight-gain planner built around Ghanaian meals, simple home workouts and weekly weigh-ins.</p>
 <details><summary>Photo credits</summary><ul id="credits"></ul></details><input type="file" id="backupfile" accept=".json,application/json" hidden></div></div></section>

@@ -1,0 +1,67 @@
+name: Android app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Build, check and sign
+        env:
+          KEY: ${{ secrets.ANDROID_KEY }}
+          HEALTHPLUS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+          export HEALTHPLUS_KEY_FILE="$RUNNER_TEMP/key.p12"
+          cd android && gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+          rm "$RUNNER_TEMP/key.p12"
+      - name: Show who signed it
+        run: |
+          mv android/app/build/outputs/apk/release/app-release.apk HealthPlus.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs HealthPlus.apk
+          ls -l HealthPlus.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: HealthPlus, path: HealthPlus.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: debug, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: reports, path: android/app/build/reports, if-no-files-found: ignore }
+  ring:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { api: [35] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/download-artifact@v4
+        with: { name: debug }
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: false
+          script: node android/emulator-test.mjs app-debug.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: emulator-${{ matrix.api }}, path: emulator-shots, if-no-files-found: ignore }

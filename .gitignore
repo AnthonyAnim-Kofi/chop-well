@@ -2,3 +2,9 @@
 node_modules/
 chop-well-backup-*.json
 healthplus-backup-*.json
+/android-signing/
+*.p12
+*.jks
+android/.gradle/
+android/**/build/
+android/local.properties

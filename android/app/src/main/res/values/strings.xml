@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">HealthPlus</string>
+    <string name="alarms">Alarms</string>
+    <string name="missed">Missed reminders</string>
+    <string name="missed_text">You missed this reminder.</string>
+    <string name="done">Done</string>
+    <string name="ate">I ate this</string>
+    <string name="glass">Add a glass</string>
+    <string name="open">Open</string>
+    <string name="got_it">Got it</string>
+    <string name="snooze">Ring again in 10 minutes</string>
+    <string name="snooze_short">In 10 min</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="offline">HealthPlus needs the internet the first time you open it. Check your connection and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="save_file">Save or send</string>
+</resources>

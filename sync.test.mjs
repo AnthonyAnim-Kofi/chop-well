@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { merge, same } from './app/merge.js';
 import { defaultReminders, cleanReminders, due, toCalendar } from './app/reminders.js';
 import { clean, empty } from './app/store.js';
+import { takeAnswers } from './app/phone.js';
 import { dueNow } from './supabase/functions/remind/due.js';
 
 test('changes from two devices are both kept', () => {
@@ -61,4 +62,13 @@ test('alarm sender uses each person\'s own time zone and skips finished meals', 
   assert.deepEqual(dueNow({ ...plan, days: { '2026-12-28': { snooze: { dinner: +now } } } }, 'Africa/Accra', now).map(r => r.id), ['lunch', 'dinner']);
   assert.deepEqual(dueNow({ ...plan, alarms: false }, 'Africa/Accra', now), []);
   assert.deepEqual(dueNow(plan, 'Not/AZone', now), []);
+});
+test('answers from the phone alarm go into the right day', () => {
+  const plan = { days: { '2026-12-28': { eaten: { lunch: true }, water: 2 } } };
+  const upTo = takeAnswers(plan, [{ id: 'dinner', how: 'done', date: '2026-12-28', until: 0, at: 5 }, { id: 'water', how: 'done', date: '2026-12-28', until: 0, at: 9 }, { id: 'lunch', how: 'off', date: '2026-12-29', until: 0, at: 7 }, { id: 'bedtime', how: 'snooze', date: '2026-12-29', until: 99, at: 8 }], id => id !== 'water');
+  assert.equal(upTo, 9);
+  assert.deepEqual(plan.days['2026-12-28'].eaten, { lunch: true, dinner: true });
+  assert.equal(plan.days['2026-12-28'].water, 3);
+  assert.equal(plan.days['2026-12-29'].eaten.lunch, undefined);
+  assert.equal(plan.days['2026-12-29'].snooze.bedtime, 99);
 });
