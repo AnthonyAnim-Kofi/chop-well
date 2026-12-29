@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f8faf8",
+  "background_color": "#0c3b25",
   "theme_color": "#f8faf8",
   "categories": ["health", "food", "fitness"],
   "icons": [

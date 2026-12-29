@@ -11,9 +11,12 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<script>try{if(localStorage.getItem("chop-well"))document.documentElement.classList.add("back")}catch{}</script>
 </head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="6 5 84 73"><path fill="var(--h1)" d="M48 74C34 64 10.5 49 10.5 29.5 10.5 17 19.5 9 30 9 38 9 44.5 13 48 19 51.5 13 58 9 66 9 76.5 9 85.5 17 85.5 29.5 85.5 49 62 64 48 74Z"/><g fill="var(--h2)"><path d="M46.3 48h3.7l.4 25.5L48 75.3l-2.3-1.7Z"/><path d="M47.5 54C36 52.5 30.5 42.5 31.5 31 41.5 31.5 48.5 40 47.5 54Z"/><path d="M49 51.5C48.5 39 55 30 66 28 67.5 40.5 60 50.5 49 51.5Z"/></g><path fill="var(--h3)" d="M46.3 50C40.3 45.5 37.5 41 37.8 36.8 42.8 39 46 44 46.3 50Z"/><path fill="var(--h4)" d="M50.8 48.3C51 40.3 55 34.3 62.6 31.8 63 40.3 58.3 46.3 50.8 48.3Z"/></symbol></svg>
+<div id="splash" aria-hidden="true"><svg class="mark"><use href="#mark"/></svg><b>HealthPlus</b><span>Eat Better. Live Healthier.</span><p>Your health,<br>our priority.</p><svg class="waves" viewBox="0 0 400 220" preserveAspectRatio="none"><path d="M0 70C70 20 130 110 210 70S340 10 400 50V220H0Z" fill="#1f7a47"/><path d="M0 120C90 70 150 160 240 115S360 80 400 105V220H0Z" fill="#2f9b5d"/><path d="M0 175C80 130 180 205 270 165S370 145 400 155V220H0Z" fill="#6cc58f"/></svg></div>
 <header>
-<div class="brand"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S2.8 15.2 2.8 9A5 5 0 0 1 12 6.4 5 5 0 0 1 21.2 9C21.2 15.2 12 21 12 21Z" fill="#fff"/><path d="M6 12.2h2.6l1.7-3.4 3.2 6.2 1.7-2.8H18" stroke="#16a36a" stroke-width="2"/></svg></span>HealthPlus</div>
+<div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>HealthPlus<div class="tools"><a href="#alerts" id="bell" aria-label="Reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4"/></svg></a><a href="#more" aria-label="Profile and settings"><span class="face" data-face></span></a></div></div>
 <nav aria-label="Sections">
 <a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9.5V20h14V9.5M10 20v-6h4v6"/></svg><span class="l">Dashboard</span><span class="s">Home</span></a>
 <a href="#menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4ZM4 10h16M8 3v4M16 3v4"/></svg><span class="l">Meal planner</span><span class="s">Meals</span></a>
@@ -21,6 +24,7 @@
 <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 6-7"/></svg><span class="l">My progress</span><span class="s">Progress</span></a>
 <a class="wide" href="#foods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Nutrition library</a>
 <a class="wide" href="#kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-2 11H6ZM8 9l3-6M16 9l-3-6"/></svg>Kitchen list</a>
+<a class="wide" href="#alerts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4"/></svg>Reminders</a>
 <a href="#more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="l">Profile and settings</span><span class="s">More</span></a>
 <p class="steps"><b>Small steps add up.</b>Build healthy habits at your own pace.</p>
 </nav>
@@ -41,6 +45,7 @@
 <div class="top" data-head="progress" hidden><h1 id="ptitle"></h1><div class="bar"><i id="pbar"></i></div><p class="barnote" id="pnote"></p><div class="facts" id="summary"></div></div>
 <div class="top" data-head="kitchen" hidden><h1>Stock the kitchen</h1><p class="lead">Tap a picture when you have it at home.</p><div class="bar"><i id="kbar"></i></div><p class="barnote" id="kcount" role="status"></p></div>
 <div class="top" data-head="foods" hidden><h1>Nutrition library</h1><p class="lead">Calories and protein in 100 g of everyday foods.</p><input id="foodq" type="search" placeholder="Search foods" aria-label="Search foods" autocomplete="off"><div class="strip days7" id="foodgroups" role="group" aria-label="Choose a food group"></div></div>
+<div class="top" data-head="alerts" hidden><h1>Reminders</h1><p class="lead" id="alead"></p><button class="switch" role="switch" id="alarms" data-act="alarms"><i></i><span>Alarms</span></button><p class="barnote" id="anote" role="status"></p></div>
 <div class="top" data-head="more" hidden><h1>Profile and settings</h1></div>
 </header>
 <main>
@@ -57,9 +62,12 @@
 <div class="shake"><img src="img/shake.jpg" alt="" loading="lazy"><div><h2>Weight-gain shake</h2><ul class="dots"><li>2 ripe bananas</li><li>250 ml whole milk</li><li>2 tablespoons peanut butter</li><li>4 tablespoons oats</li><li>1 teaspoon honey, if you like</li></ul><p>Blend until smooth. Drink one a day between meals, not in place of a meal.</p></div></div>
 <h2>Habits that help</h2><ul class="habits"><li>Don’t skip breakfast, or any meal because you are studying.</li><li>Sleep 7 to 9 hours.</li><li>Drink about 6 to 8 glasses of water, more in hot weather.</li><li>Weigh yourself once a week, under similar conditions.</li><li>Avoid weight-gain pills and appetite stimulants that were not prescribed for you.</li></ul></section>
 <section data-view="foods" hidden><ul class="tiles" id="foodlist"></ul><p id="nofood" hidden>No food matches that search.</p><p>Values are rounded averages. Cooked dishes such as waakye or fufu with soup vary with the recipe, so they are not listed.</p></section>
-<section data-view="more" hidden><div class="two"><div><div class="me" id="me"></div><button class="go" data-act="setup" id="meedit"></button>
-<ul class="links"><li><a href="#foods">Nutrition library</a></li><li><a href="#kitchen">Kitchen list and shake recipe</a></li><li><a href="#progress">Weight and progress</a></li></ul></div>
-<div><h2>App and data</h2><p>Your plan is kept on this device only. Save a backup to move it to another one.</p>
+<section data-view="alerts" hidden><ul class="alist" id="alist"></ul>
+<div class="two"><div><h2>Add your own</h2><form id="alarmform" novalidate><label>What for<input id="a-label" maxlength="60" autocomplete="off" placeholder="Take my vitamins"></label><label>Time<input id="a-time" type="time"></label><fieldset><legend>Days</legend><div class="chips" id="a-days"></div></fieldset><p class="err" id="a-err" role="alert" hidden></p><button class="go">Add reminder</button></form></div>
+<div><h2>When the app is closed</h2><p id="closednote"></p><div class="acts"><button data-act="calendar">Add to my calendar</button><button data-act="testalarm">Test the alarm</button></div></div></div></section>
+<section data-view="more" hidden><div class="two"><div><div class="me" id="me"></div><div class="acts mid"><button class="sm" data-act="photo" id="photobtn"></button><button class="sm" data-act="nophoto" id="nophoto">Remove photo</button></div><input type="file" id="photofile" accept="image/*" hidden><button class="go" data-act="setup" id="meedit"></button>
+<ul class="links"><li><a href="#alerts">Reminders</a></li><li><a href="#foods">Nutrition library</a></li><li><a href="#kitchen">Kitchen list and shake recipe</a></li><li><a href="#progress">Weight and progress</a></li></ul></div>
+<div><div id="account" hidden></div><h2>App and data</h2><p id="where"></p>
 <div class="acts"><button data-act="install" id="installbtn" hidden>Install app</button><button data-act="backup">Save a backup</button><button data-act="restore">Restore a backup</button></div>
 <p id="ioshint" hidden>To install on iPhone, tap Share in Safari, then Add to Home Screen.</p>
 <h2 class="about">About HealthPlus</h2><p>A weight-gain planner built around Ghanaian meals, simple home workouts and weekly weigh-ins.</p>
@@ -76,7 +84,12 @@
 <label>Sex, for the calorie formula<select id="s-sex"><option value="">Rather not say</option><option value="f">Female</option><option value="m">Male</option></select></label>
 <label>Your usual day<select id="s-act"><option value="1.3">Mostly sitting or studying</option><option value="1.5">Walking around often</option><option value="1.7">Very physically active</option></select></label>
 <p class="err" id="s-err" role="alert" hidden></p><div class="acts"><button class="go">Save targets</button><button type="button" data-act="close">Cancel</button></div></form></dialog>
-<dialog id="welcome" aria-labelledby="wh"><div class="wpic"><img src="img/athlete.webp" width="706" height="558" alt=""></div><div class="wtxt"><h1 id="wh">Become a healthier version of yourself</h1><p>Ghanaian meal plans, home workouts and progress tracking to help you gain weight well.</p><button class="go" data-act="begin">Get started</button><button data-act="look">Look around first</button></div></dialog>
+<dialog id="welcome" aria-labelledby="wh"><div class="wpic"><div class="wname"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>HealthPlus</div><img src="img/athlete.webp" width="706" height="558" alt=""></div><div class="wtxt"><h1 id="wh">Become a healthier version of yourself</h1><p>Ghanaian meal plans, home workouts and progress tracking to help you gain weight well.</p><button class="go" data-act="begin">Get started</button><button data-act="look">Look around first</button><button class="plain" data-act="auth" data-id="in" data-cloud hidden>I already have an account</button></div></dialog>
+<dialog id="auth" aria-labelledby="ah"><form id="authform"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><h2 id="ah"></h2><p class="soft" id="asub"></p>
+<label id="u-mail">Email<input id="u-email" type="email" autocomplete="email" required></label><label id="u-word">Password<input id="u-pass" type="password" minlength="8" required></label>
+<p class="err" id="u-err" role="alert" hidden></p><button class="go" id="u-go"></button><div class="acts mid" id="u-links"></div><button type="button" data-act="closeauth">Close</button></form></dialog>
+<dialog id="erase" aria-labelledby="eh"><h2 id="eh">Delete your account?</h2><p>This erases your account and the plan stored with it, for good. The copy on this device stays.</p><div class="acts"><button class="bad" data-act="erase">Delete my account</button><button data-act="keep">Keep it</button></div></dialog>
+<div id="alarm" role="alertdialog" aria-labelledby="al" hidden><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><div><b id="al"></b><small id="as"></small></div><div class="acts"><button class="go" data-act="alarmdone" id="adone"></button><button data-act="snooze">In 10 min</button><button data-act="alarmoff">Dismiss</button></div></div>
 <div id="rest" hidden><span>Rest</span><b id="clock" role="timer"></b><button data-act="timer" data-n="0">Stop</button></div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
