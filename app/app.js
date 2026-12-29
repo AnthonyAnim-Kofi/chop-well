@@ -268,7 +268,6 @@ function renderFaces() {
 let syncText = '';
 function renderAccount() {
   const u = cloud.me();
-  document.querySelectorAll('[data-cloud]').forEach(e => { e.hidden = !cloud.enabled; });
   $('account').hidden = !cloud.enabled;
   $('account').innerHTML = u ? `<h2>Account</h2><p>Signed in as <b>${esc(u.email)}</b></p><p class="soft" id="syncnote" role="status">${esc(syncText)}</p><div class="acts"><button data-act="signout">Sign out</button><button data-act="askerase">Delete account</button></div>`
     : '<h2>Account</h2><p>Sign in to keep your plan, photo and alarms in step on all your devices.</p><div class="acts"><button class="go" data-act="auth" data-id="up">Create account</button><button data-act="auth" data-id="in">Sign in</button></div>';
@@ -585,6 +584,7 @@ navigator.serviceWorker?.addEventListener('message', e => fromNotice(e.data));
 const asked = new URLSearchParams(location.search);
 if (asked.has('reminder')) { fromNotice({ id: asked.get('reminder'), how: asked.get('how') }); history.replaceState(null, '', location.pathname + location.hash); }
 
+document.querySelectorAll('[data-cloud]').forEach(e => { e.hidden = !cloud.enabled; });
 if (cloud.enabled) cloud.start({
   read: () => S,
   blank: empty,
