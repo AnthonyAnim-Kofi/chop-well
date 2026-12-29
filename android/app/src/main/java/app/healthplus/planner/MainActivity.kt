@@ -11,19 +11,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,15 +32,17 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 
 /** Shows HealthPlus and connects its reminders to the phone's alarms. */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
-    private lateinit var offline: View
     private var page: JavaScriptReplyProxy? = null
     private var picking: ValueCallback<Array<Uri>>? = null
-    private var failed = false
+    /** Set when the site cannot be reached: the copy inside the app is shown instead. */
+    @Volatile private var useCopy = false
 
     private val pick = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         picking?.onReceiveValue(if (uri == null) null else arrayOf(uri))
@@ -75,8 +73,7 @@ class MainActivity : ComponentActivity() {
                 if (main) { page = reply; runCatching { heard(JSONObject(message.data ?: "{}")) } }
             }
         }
-        offline = offlineView()
-        val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); addView(web); addView(offline) }
+        val root = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); addView(web) }
         setContentView(root)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         barColours()
@@ -176,8 +173,16 @@ class MainActivity : ComponentActivity() {
             return true
         }
         override fun onPageStarted(view: WebView, url: String, icon: android.graphics.Bitmap?) { page = null }
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) { if (request.isForMainFrame) { failed = true; offline.visibility = View.VISIBLE } }
-        override fun onPageFinished(view: WebView, url: String) { if (!failed) offline.visibility = View.GONE }
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame && !useCopy) { useCopy = true; view.loadUrl(HOME) }
+        }
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            val url = request.url
+            if (!useCopy || url.host != HOST || !url.path.orEmpty().startsWith(PATH)) return null
+            val name = url.path!!.removePrefix(PATH).ifEmpty { "index.html" }
+            return try { WebResourceResponse(TYPES[name.substringAfterLast('.')] ?: "application/octet-stream", "utf-8", assets.open(name)) }
+            catch (_: IOException) { WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0))) }
+        }
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { recreate(); return true }
     }
 
@@ -190,25 +195,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun offlineView(): View {
-        val dp = resources.displayMetrics.density
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(getColor(R.color.page))
-            val side = (32 * dp).toInt()
-            setPadding(side, side, side, side)
-            addView(TextView(context).apply { setText(R.string.offline); textSize = 18f; gravity = Gravity.CENTER; setPadding(0, 0, 0, side) })
-            addView(Button(context).apply { setText(R.string.retry); isAllCaps = false; setOnClickListener { failed = false; web.loadUrl(HOME) } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (52 * dp).toInt()))
-            visibility = View.GONE
-            isClickable = true
-        }
-    }
-
     companion object {
         const val HOST = "anthonyanim-kofi.github.io"
         const val ORIGIN = "https://$HOST"
         const val PATH = "/chop-well/"
         const val HOME = "$ORIGIN$PATH"
+        private val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "css" to "text/css", "jpg" to "image/jpeg", "webp" to "image/webp", "png" to "image/png", "webmanifest" to "application/manifest+json")
     }
 }

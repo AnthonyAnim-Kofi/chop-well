@@ -27,6 +27,8 @@ android {
     buildTypes {
         release { if (key != null) signingConfig = signingConfigs.getByName("release") }
     }
+    // The app carries a copy of the website, for opening without internet before the site has been saved.
+    sourceSets["main"].assets.srcDir(rootProject.file("../app"))
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

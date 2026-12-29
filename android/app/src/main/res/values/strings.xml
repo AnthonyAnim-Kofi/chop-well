@@ -11,7 +11,5 @@
     <string name="snooze">Ring again in 10 minutes</string>
     <string name="snooze_short">In 10 min</string>
     <string name="dismiss">Dismiss</string>
-    <string name="offline">HealthPlus needs the internet the first time you open it. Check your connection and try again.</string>
-    <string name="retry">Try again</string>
     <string name="save_file">Save or send</string>
 </resources>

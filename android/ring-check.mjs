@@ -71,8 +71,12 @@ async function remind(label) {
 console.log(adb('install', '-r', process.argv[2]).trim());
 sh('settings put system screen_off_timeout 600000'); sh('locksettings set-disabled false');
 adb('logcat', '-c');
-sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
-await page();
+const start = () => sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+sh('cmd connectivity airplane-mode enable'); await sleep(3000); start(); await page();
+check('the very first opening works without internet', await until(() => js("return $('welcome').open&&[...document.images].some(i=>i.naturalWidth>0)"), 15000)); shot('0-no-internet');
+sh('cmd connectivity airplane-mode disable'); sh(`am force-stop ${PKG}`);
+await until(() => /bytes from|1 received/.test(sh('ping -c 1 -W 3 github.io')), 60000); await sleep(3000);
+start(); await page();
 console.log('webview', await js('return navigator.userAgent.match(/Chrome\\/\\S+/)[0]'));
 check('the page knows it is in the app', await js('return !!window.HealthPlusPhone'));
 await until(() => js("return $('welcome').open"), 15000); await sleep(800); shot('1-welcome');
