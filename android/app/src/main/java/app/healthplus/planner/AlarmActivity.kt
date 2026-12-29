@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -18,6 +17,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** The full-screen alarm, shown over the lock screen. */
 class AlarmActivity : Activity() {
@@ -58,12 +59,10 @@ class AlarmActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF14633F.toInt(), 0xFF1B8A56.toInt(), 0xFF0C3B25.toInt()))
         }
-        page.setOnApplyWindowInsetsListener { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(page) { v, insets ->
             val side = (24 * dp).toInt()
-            @Suppress("DEPRECATION")
-            val (top, bottom) = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { it.top to it.bottom }
-            else insets.systemWindowInsetTop to insets.systemWindowInsetBottom
-            v.setPadding(side, top + side, side, bottom + side)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(side, bars.top + side, side, bars.bottom + side)
             insets
         }
         page.addView(TextClock(this).apply { format12Hour = "h:mm a"; format24Hour = "HH:mm"; textSize = 56f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
