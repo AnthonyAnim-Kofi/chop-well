@@ -573,7 +573,7 @@ $('ioshint').hidden = !/iPhone|iPad/.test(navigator.userAgent) || !!navigator.st
 navigator.storage?.persist?.(); // ask the browser not to clear the plan when space runs low
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 render();
-$('credits').innerHTML = Object.values(PHOTOS).map(p => `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
+$('credits').innerHTML = Object.values(PHOTOS).map(p => p.ai ? `<li>${esc(p.title)}, made with AI</li>` : `<li><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(p.title)}</a> by ${esc(p.by)}, <a href="${esc(p.licurl)}" target="_blank" rel="noopener">${esc(p.lic)}</a></li>`).join('');
 setInterval(checkAlarms, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAlarms(); });
 checkAlarms();

@@ -10,7 +10,7 @@ test('every dish and ingredient has a credited photo', () => {
   const names = [...DAYS.flatMap(d => MENU[d]), ...SLOTS.flatMap(s => [s.dish('Monday'), ...(s.swaps || [])]), ...KITCHEN.map(k => k[0])];
   for (const n of names) {
     const k = photoFor(n), p = PHOTOS[k];
-    assert.ok(p && p.by && p.lic && p.page && p.licurl, `${n} -> ${k}`);
+    assert.ok(p && (p.ai || p.by && p.lic && p.page && p.licurl), `${n} -> ${k}`);
     assert.ok(existsSync(`app/photos/${k}.jpg`), k);
   }
 });

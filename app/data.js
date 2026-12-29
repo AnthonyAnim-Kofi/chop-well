@@ -66,7 +66,7 @@ const PICTURES = [
   // dishes
   [/waakye/i, 'waakye'], [/jollof/i, 'jollof'], [/tilapia/i, 'banku'], [/banku/i, 'okro'], [/fufu/i, 'fufu'], [/kenkey/i, 'kenkey'],
   [/red-red|beans stew/i, 'redred'], [/kontomire/i, 'kontomire'], [/palava/i, 'palava'], [/egg stew/i, 'yamegg'], [/beef stew/i, 'beefstew'],
-  [/^rice/i, 'ricestew'], [/shake|smoothie/i, 'smoothie'], [/oats/i, 'oats'], [/omelette/i, 'omelette'], [/eggs.*avocado/i, 'avocadotoast'], [/pancake/i, 'pancakes'],
+  [/^rice/i, 'ricestew'], [/peanut butter smoothie/i, 'pbsmoothie'], [/smoothie/i, 'bananasmoothie'], [/shake/i, 'shake'], [/^glass of whole milk$/i, 'bananamilk'], [/oats.*eggs/i, 'oatsegg'], [/oats/i, 'oats'], [/omelette/i, 'omelette'], [/eggs.*avocado/i, 'avocadotoast'], [/pancake/i, 'pancakes'],
   [/peanut butter/i, 'pbsandwich'], [/eggs/i, 'eggsbread'], [/yoghurt/i, 'yoghurt'], [/groundnuts/i, 'groundnuts'], [/milk/i, 'milk'], [/avocado/i, 'avocado'],
 ];
 export const photoFor = name => PICTURES.find(([p]) => p.test(name))?.[1];

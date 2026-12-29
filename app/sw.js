@@ -1,9 +1,9 @@
 // Keeps a copy of the app on the device so it opens without internet.
 // Change VERSION whenever any app file changes, or installed copies will keep the old one.
-const VERSION = 'healthplus-3';
+const VERSION = 'healthplus-4';
 const FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap';
 const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'reminders.js', 'merge.js', 'cloud.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'img/athlete.webp', 'img/shake.jpg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
-const PHOTOS = 'avocado avocadotoast bananas banku beans beefstew eggs eggsbread fufu groundnuts jollof kenkey kontomire meatfish milk nuts oats okro omelette palava pancakes pbsandwich peanutbutter redred rice ricestew smoothie sweetpotato waakye yam yamegg yoghurt'.split(' ').map(p => `photos/${p}.jpg`);
+const PHOTOS = 'avocado avocadotoast bananamilk bananas bananasmoothie banku beans beefstew eggs eggsbread fufu groundnuts jollof kenkey kontomire meatfish milk nuts oats oatsegg okro omelette palava pancakes pbsandwich pbsmoothie peanutbutter redred rice ricestew shake sweetpotato waakye yam yamegg yoghurt'.split(' ').map(p => `photos/${p}.jpg`);
 
 async function saveFonts(cache) {
   const css = await fetch(FONTS);
