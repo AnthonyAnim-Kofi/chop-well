@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         picking?.onReceiveValue(if (uri == null) null else arrayOf(uri))
         picking = null
     }
-    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askNext(it) }
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { askNext(mayNotify()) }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
@@ -99,7 +99,13 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); barColours() }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); opened(intent) }
-    override fun onResume() { super.onResume(); web.onResume(); tell() }
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+        tell()
+        // Without notifications an alarm can only sound, so opening the app must offer a way to stop it.
+        if (AlarmService.ringing != null) startActivity(Intent(this, AlarmActivity::class.java))
+    }
     override fun onPause() { web.onPause(); super.onPause() }
     override fun onDestroy() { Alarms.onAnswer = null; web.destroy(); super.onDestroy() }
 

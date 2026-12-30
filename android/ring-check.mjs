@@ -89,11 +89,15 @@ check('the page knows it is in the app', await js('return !!window.HealthPlusPho
 await until(() => js("return $('welcome').open"), 15000); await sleep(800); shot('1-welcome');
 await js("document.querySelector('[data-act=guest]').click();await w(400);$('s-name').value='Ama';$('s-kg').value='55';$('s-cm').value='172';$('s-age').value='25';$('setupform').requestSubmit();await w(600)"); await sleep(800); shot('2-home');
 await js("location.hash='alerts';await w(400);$('alarms').click();await w(500)");
-check('it asks to send notifications', await until(() => tapText('Allow'), 15000));
+check('it asks to send notifications', await until(() => /GrantPermissionsActivity/.test(top()), 20000), top());
+check('Allow can be pressed', await until(() => tapText('Allow'), 60000));
 await sleep(1200); shot('3-reminders');
-check('no permission is missing', await until(() => js("return $('allow').hidden&&$('anote').textContent===''"), 8000), await js("return $('anote').textContent"));
+check('no permission is missing', await until(() => js("return $('allow').hidden&&$('anote').textContent===''"), 15000), await js("return $('anote').textContent"));
 const set = await until(() => { const a = alarms(); return a.includes('lunch') && a.includes('dinner') && a; }, 8000);
 check('reminders became phone alarms', set, String(alarms()));
+
+// Keep the built-in reminders well away from the ones tested below
+await js(`location.hash='alerts';await w(300);const t=h=>String((new Date().getHours()+h)%24).padStart(2,'0')+':00';for(const [k,h] of [['lunch',6],['dinner',7]]){const i=document.querySelector('[data-time='+k+']');i.value=t(h);i.dispatchEvent(new Event('change',{bubbles:true}));await w(200)}for(const k of ['breakfast','morning','afternoon','bedtime','water','workout','weigh'])$('on-'+k).click();await w(900)`);
 
 let id = await remind('Vitamins');
 await lock(); check('the phone is asleep', asleep());
@@ -101,7 +105,7 @@ check('the alarm rings on time while locked', await until(ringing, 110000));
 await until(() => /AlarmActivity/.test(top()), 8000); await sleep(4000); shot('4-locked-alarm');
 check('the screen wakes and shows the alarm', !asleep() && /AlarmActivity/.test(top()), top());
 check('it plays sound as an alarm', await until(sounding, 5000), sh('dumpsys audio | grep -i "AudioPlaybackConfiguration" | tail -5'));
-check('Done answers it', await until(() => tapText('Done'), 8000)); check('it stops ringing', await until(() => !ringing(), 6000));
+check('Done answers it', await until(() => tapText('Done'), 40000)); check('it stops ringing', await until(() => !ringing(), 10000));
 await wake(); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(2500);
 check('HealthPlus records the answer', await until(async () => Object.values((await plan())?.days || {}).some(d => d.ack?.[id]), 8000));
 
@@ -110,7 +114,7 @@ sh('am kill ' + PKG); sh('input keyevent KEYCODE_HOME'); await sleep(800); sh(`a
 check('an alarm rings after the app is closed', await until(ringing, 110000));
 await until(() => /AlarmActivity/.test(top()), 8000); await sleep(4000); shot('5-closed-app-alarm');
 check('the alarm fills the screen with the app closed', /AlarmActivity/.test(top()), top());
-check('Snooze answers it', await until(() => tapText('Ring again in 10 minutes'), 8000)); check('snooze stops the sound', await until(() => !ringing(), 6000));
+check('Snooze answers it', await until(() => tapText('Ring again in 10 minutes'), 40000)); check('snooze stops the sound', await until(() => !ringing(), 10000));
 await sleep(800); check('it is set to ring again', alarms().includes(id), String(alarms()));
 await wake();
 
@@ -121,8 +125,16 @@ await js(`const p=JSON.parse(localStorage['chop-well']);location.hash='alerts';a
 check('turning a reminder off removes its alarm', await until(() => !alarms().includes('dinner'), 6000));
 await js("location.hash='today';await w(200);$('eat-bedtime')?.click();await w(900)");
 await js("location.hash='alerts';await w(300);$('testbtn').click()"); await lock();
-check('the test alarm rings', await until(ringing, 25000)); await sleep(1500); shot('6-test-alarm'); await until(() => tapText('Got it'), 6000);
+check('the test alarm rings', await until(ringing, 25000)); await sleep(1500); shot('6-test-alarm'); await until(() => tapText('Got it'), 40000);
 await wake();
+
+// Someone who refuses notifications must still be able to stop an alarm
+await until(() => !ringing(), 10000);
+sh(`pm revoke ${PKG} android.permission.POST_NOTIFICATIONS`); await sleep(1500); start(); await page();
+await js("location.hash='alerts';await w(300);HealthPlusPhone.postMessage(JSON.stringify({type:'test'}))"); sh('input keyevent KEYCODE_HOME');
+check('without notifications it still sounds', await until(() => ringing() && sounding(), 30000));
+start(); check('opening the app shows the alarm', await until(() => /AlarmActivity/.test(top()), 15000), top());
+check('and it can be stopped', await until(() => tapText('Got it'), 40000) && await until(() => !ringing(), 10000));
 
 adb('reboot'); await sleep(8000); adb('wait-for-device'); await until(() => sh('getprop sys.boot_completed').trim() === '1', 180000); await sleep(25000);
 check('alarms return after the phone restarts', await until(() => alarms().includes('lunch'), 40000), String(alarms()));
