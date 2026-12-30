@@ -8,4 +8,4 @@ export const CLOUD = {
 };
 
 // Where the Android app can be downloaded. Leave empty to hide the button.
-export const ANDROID_APP = '';
+export const ANDROID_APP = 'https://github.com/AnthonyAnim-Kofi/chop-well/releases/latest/download/HealthPlus.apk';
