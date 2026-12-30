@@ -28,6 +28,13 @@ Without an account, everything stays on the device and devices do not sync. Use 
 ## Reminders
 Alarms ring full screen while the app is open. With the app closed, signed-in people get a notification that sounds and vibrates again and again for about a minute until it is answered. A website cannot sound the phone's own clock alarm; **Add to my calendar** is the alternative.
 
+## Android app
+`android` holds the Android app. It shows the live website, so changes to the site reach it without a new download, and it carries a copy for opening without internet. It turns reminders into real alarms that ring full screen, even when the phone is locked.
+- GitHub builds it and tests the alarms on Android 14 and 15 after every change to `android` or `app` (Actions, Android app).
+- To release a new version: raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, push, wait for the checks, then attach the `HealthPlus.apk` they produce to a new GitHub release.
+- The signing key is in `android-signing` on this PC only. Back it up: without it, updates cannot install over the existing app.
+- Google Play limits exact alarms and full-screen alerts to apps that need them, so a Play Store listing must explain that people set alarms in it.
+
 ## Accounts and syncing
 Accounts run on the Supabase project "HealthPlus". The app's settings for it are in `app/config.js` and are safe to be public.
 - Database and privacy rules: `supabase/schema.sql`

@@ -44,8 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, gpu: swiftshader_indirect }
-          - { api: 35, gpu: lavapipe }
+          - { api: 34, gpu: lavapipe }
           - { api: 35, gpu: guest }
     steps:
       - uses: actions/checkout@v4
