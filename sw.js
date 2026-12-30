@@ -1,6 +1,6 @@
 // Keeps a copy of the app on the device so it opens without internet.
 // Change VERSION whenever any app file changes, or installed copies will keep the old one.
-const VERSION = 'healthplus-11';
+const VERSION = 'healthplus-12';
 const FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap';
 const FILES = ['./', 'styles.css', 'app.js', 'data.js', 'figures.js', 'photos.js', 'store.js', 'targets.js', 'reminders.js', 'merge.js', 'cloud.js', 'config.js', 'phone.js', 'vendor/supabase.js', 'manifest.webmanifest', 'img/athlete.webp', 'img/shake.jpg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const PHOTOS = 'avocado avocadoslices avocadotoast bananamilk bananas bananasmoothie banku beans beefstew bridge curl eggs eggsbread fufu fufumeat groundnuts jollof kenkey kontomire lunge meatfish milk nuts oats oatsegg okro omelette palava pancakes pbsandwich pbsmoothie peanutbutter plank press pushup redred rice ricestew row shake squat stepup sweetpotato waakye yam yamegg yoghurt'.split(' ').map(p => `photos/${p}.jpg`);
