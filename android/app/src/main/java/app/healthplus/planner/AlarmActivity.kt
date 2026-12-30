@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /** The full-screen alarm, shown over the lock screen. */
@@ -59,20 +60,22 @@ class AlarmActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF14633F.toInt(), 0xFF1B8A56.toInt(), 0xFF0C3B25.toInt()))
         }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        (24 * dp).toInt().let { page.setPadding(it, 2 * it, it, 2 * it) }
         ViewCompat.setOnApplyWindowInsetsListener(page) { v, insets ->
             val side = (24 * dp).toInt()
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(side, bars.top + side, side, bars.bottom + side)
             insets
         }
-        page.addView(TextClock(this).apply { format12Hour = "h:mm a"; format24Hour = "HH:mm"; textSize = 56f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        page.addView(TextClock(this).apply { format12Hour = "h:mm a"; format24Hour = "HH:mm"; textSize = 56f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
 
         val circle = FrameLayout(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x26FFFFFF) } }
         circle.addView(ImageView(this).apply { setImageResource(R.drawable.mark) }, FrameLayout.LayoutParams((104 * dp).toInt(), (91 * dp).toInt(), Gravity.CENTER))
         val middle = FrameLayout(this)
         middle.addView(circle, FrameLayout.LayoutParams((196 * dp).toInt(), (196 * dp).toInt(), Gravity.CENTER))
         page.addView(middle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        circle.animate().setDuration(700).let { pulse(circle, true) }
+        pulse(circle, true)
 
         title = TextView(this).apply { textSize = 30f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER }
         text = TextView(this).apply { textSize = 18f; setTextColor(0xFFDCF0E2.toInt()); gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, (24 * dp).toInt()) }

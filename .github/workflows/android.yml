@@ -42,7 +42,11 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { api: [34, 35] }
+      matrix:
+        include:
+          - { api: 34, gpu: swiftshader_indirect }
+          - { api: 35, gpu: lavapipe }
+          - { api: 35, gpu: guest }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,13 +66,13 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
           disable-animations: false
           script: node android/ring-check.mjs app-debug.apk
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-${{ matrix.api }}
+          name: emulator-${{ matrix.api }}-${{ matrix.gpu }}
           overwrite: true
           path: emulator-shots
           if-no-files-found: ignore

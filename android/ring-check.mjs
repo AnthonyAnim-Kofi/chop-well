@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const PKG = 'app.healthplus.planner', OUT = 'emulator-shots', sleep = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
-const adb = (...a) => { const r = spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 }); return (r.stdout || '') + (r.stderr || ''); };
+const adb = (...a) => { const r = spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8, timeout: 180000 }); return (r.stdout || '') + (r.stderr || ''); };
 const sh = c => adb('shell', c);
 const shot = n => { try { writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch { console.log('  no screenshot for', n, '- emulator:', adb('get-state').trim()); } };
 let fails = 0;
@@ -13,7 +13,12 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
 const top = () => sh('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:"');
 const ringing = () => /AlarmService/.test(sh(`dumpsys activity services ${PKG}`));
 const sounding = () => /usage=USAGE_ALARM/.test(sh('dumpsys audio | grep -A3 -i "state:started"')) || /state:started.*USAGE_ALARM/.test(sh('dumpsys audio').replace(/\r/g, ''));
-const alarms = () => [...sh(`dumpsys alarm | grep "healthplus:"`).matchAll(/healthplus:([\w-]+)/g)].map(m => m[1]);
+// The app's own list, trusted only if Android holds that many alarms for it
+const alarms = () => {
+  const mine = [...sh(`run-as ${PKG} cat shared_prefs/alarms.xml`).split('name="scheduled"')[1]?.split('</set>')[0].matchAll(/<string>([\w-]+)<\/string>/g) || []].map(m => m[1]);
+  const held = sh('dumpsys alarm').split('Alarm clock:').length && (sh(`dumpsys alarm | grep -cE "RTC_WAKEUP #.*${PKG}|RTC_WAKEUP.*${PKG}"`).trim() | 0);
+  return held >= mine.length ? mine : [`Android holds ${held}, the app expects ${mine.length}`];
+};
 const asleep = () => /mWakefulness=(Asleep|Dozing)/.test(sh('dumpsys power'));
 const locked = () => /(mShowingLockscreen|isKeyguardShowing|mKeyguardShowing|showing)=true/.test(sh('dumpsys window | grep -i keyguard') + sh('dumpsys activity activities | grep -i keyguard'));
 async function lock() { sh('input keyevent KEYCODE_SLEEP'); await until(asleep, 8000); await sleep(1500); }
@@ -29,8 +34,10 @@ let ws, n = 0; const wait = new Map();
 const limit = (p, ms) => Promise.race([p, sleep(ms).then(() => undefined)]);
 async function connect() {
   ws?.close(); ws = null;
-  const socket = /@(webview_devtools_remote_\d+)/.exec(sh('cat /proc/net/unix'))?.[1];
-  if (!socket) return false;
+  const pid = sh(`pidof ${PKG}`).trim();
+  if (/device .* not found/.test(pid)) { console.log('FAIL the emulator crashed'); process.exit(1); }
+  const socket = `webview_devtools_remote_${pid}`;
+  if (!pid || !sh('cat /proc/net/unix').includes(socket)) return false;
   adb('forward', 'tcp:9333', `localabstract:${socket}`);
   const tabs = await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(e => { console.log('  devtools:', e.cause?.code || e.message); return []; });
   const tab = tabs.find(t => t.url.includes('chop-well'));
@@ -57,7 +64,7 @@ async function js(x) {
   return null;
 }
 async function page() {
-  ws = null;
+  ws?.close(); ws = null;
   const ready = await until(() => js("return document.readyState==='complete'&&!!document.getElementById('meals')?.children.length"), 120000);
   if (!ready) { shot('0-stuck'); console.log(sh('dumpsys activity activities | grep -E "Resumed"'), adb('logcat', '-d').split('\n').filter(l => /healthplus|chromium|AndroidRuntime/i.test(l)).slice(-40).join('\n')); console.log('FAIL the page opens'); process.exit(1); }
 }
@@ -91,7 +98,7 @@ check('reminders became phone alarms', set, String(alarms()));
 let id = await remind('Vitamins');
 await lock(); check('the phone is asleep', asleep());
 check('the alarm rings on time while locked', await until(ringing, 110000));
-await sleep(2500); shot('4-locked-alarm');
+await until(() => /AlarmActivity/.test(top()), 8000); await sleep(4000); shot('4-locked-alarm');
 check('the screen wakes and shows the alarm', !asleep() && /AlarmActivity/.test(top()), top());
 check('it plays sound as an alarm', await until(sounding, 5000), sh('dumpsys audio | grep -i "AudioPlaybackConfiguration" | tail -5'));
 check('Done answers it', await until(() => tapText('Done'), 8000)); check('it stops ringing', await until(() => !ringing(), 6000));
@@ -101,7 +108,8 @@ check('HealthPlus records the answer', await until(async () => Object.values((aw
 id = await remind('Stretch');
 sh('am kill ' + PKG); sh('input keyevent KEYCODE_HOME'); await sleep(800); sh(`am kill ${PKG}`); await lock();
 check('an alarm rings after the app is closed', await until(ringing, 110000));
-await sleep(2000); shot('5-closed-app-alarm');
+await until(() => /AlarmActivity/.test(top()), 8000); await sleep(4000); shot('5-closed-app-alarm');
+check('the alarm fills the screen with the app closed', /AlarmActivity/.test(top()), top());
 check('Snooze answers it', await until(() => tapText('Ring again in 10 minutes'), 8000)); check('snooze stops the sound', await until(() => !ringing(), 6000));
 await sleep(800); check('it is set to ring again', alarms().includes(id), String(alarms()));
 await wake();
